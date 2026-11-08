@@ -1,0 +1,25 @@
+---
+description: MindTune launch and UI standards (no vibe-product patterns)
+alwaysApply: true
+---
+
+# MindTune product standards
+
+## Do not launch until
+
+- Custom production domain connected and verified
+- Favicon set (`src/app/favicon.ico`)
+- No "Made with AI" branding in UI or meta
+- `/privacy` and `/terms` linked from footer
+
+## UI and copy
+
+- No purple/pink gradient marketing chrome
+- No pill-shaped primary buttons (prefer `rounded-lg`)
+- No fake reviews, demo scores presented as live metrics, or usage counters
+- Plain hero copy that states what the product does
+- No emoji in UI, no em dashes in user-facing copy
+- No cursor-follow effects, magnetic buttons, or decorative scroll animation
+- No AI stock photos or vague AI-slop marketing copy
+
+See `LAUNCH_CHECKLIST.md` before launch.

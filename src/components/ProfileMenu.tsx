@@ -1,9 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { appBarIconBtn } from '@/lib/ui/classes';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
 import { UserAvatar } from '@/components/UserAvatar';
+import { profileGreetingName } from '@/lib/profileGreeting';
+import { appBarIconBtn } from '@/lib/ui/classes';
 
 interface ProfileMenuProps {
   userId?: string;
@@ -14,11 +17,38 @@ interface ProfileMenuProps {
 
 export function ProfileMenu({ userId, userEmail, username, avatarUrl }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
-  const hasIdentity = Boolean(userId && (userEmail || username));
-  const greetingName =
-    username?.trim() || userEmail?.split('@')[0]?.trim() || 'there';
+  const [mounted, setMounted] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [menuPos, setMenuPos] = useState({ top: 0, right: 0 });
 
-  if (!hasIdentity) {
+  const signedIn = Boolean(userId);
+  const greetingName = profileGreetingName(username, userEmail);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const el = triggerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setMenuPos({
+        top: rect.bottom + 8,
+        right: Math.max(8, window.innerWidth - rect.right),
+      });
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [open]);
+
+  if (!signedIn) {
     return (
       <Link href="/?auth=login" className={`${appBarIconBtn} opacity-80 hover:opacity-100`} title="Sign in">
         <UserAvatar size={32} className="h-full w-full !ring-0 rounded-full" />
@@ -26,14 +56,44 @@ export function ProfileMenu({ userId, userEmail, username, avatarUrl }: ProfileM
     );
   }
 
+  const dropdown =
+    open && mounted ? (
+      <>
+        <div className="fixed inset-0 z-[200]" onClick={() => setOpen(false)} aria-hidden />
+        <div
+          role="dialog"
+          aria-label="Profile"
+          className="fixed z-[201] w-[17.5rem] rounded-2xl border border-zinc-800 bg-zinc-900 p-4 shadow-xl"
+          style={{ top: menuPos.top, right: menuPos.right }}
+        >
+          <div className="flex items-center gap-3">
+            <UserAvatar
+              userId={userId}
+              email={userEmail}
+              username={username}
+              avatarUrl={avatarUrl}
+              size={48}
+              className="h-12 w-12 shrink-0 !rounded-xl"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold leading-snug text-zinc-50">Hi {greetingName}!</p>
+              {userEmail ? <p className="truncate text-xs text-zinc-500">{userEmail}</p> : null}
+            </div>
+          </div>
+        </div>
+      </>
+    ) : null;
+
   return (
     <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={`${appBarIconBtn}${open ? ' border-sky-500/50 bg-zinc-800' : ''}`.trim()}
         title="Profile"
         aria-expanded={open}
+        aria-haspopup="dialog"
       >
         <UserAvatar
           userId={userId}
@@ -44,31 +104,7 @@ export function ProfileMenu({ userId, userEmail, username, avatarUrl }: ProfileM
           className="h-full w-full !ring-0 rounded-full"
         />
       </button>
-      {open ? (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden />
-          <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-zinc-200 bg-white p-4 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex items-start gap-3">
-              <UserAvatar
-                userId={userId}
-                email={userEmail}
-                username={username}
-                avatarUrl={avatarUrl}
-                size={48}
-                className="h-12 w-12 shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                  Hi {greetingName}!
-                </div>
-                {userEmail ? (
-                  <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">{userEmail}</div>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        </>
-      ) : null}
+      {mounted && dropdown ? createPortal(dropdown, document.body) : null}
     </div>
   );
 }
