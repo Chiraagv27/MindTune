@@ -13,6 +13,8 @@ import {
   postOptimizeSync,
   readUint8Stream,
 } from '@/lib/client/optimizeApi';
+import { extractStreamError } from '@/lib/server/streamError';
+import { isRetryableProviderError } from '@/lib/providers';
 import type { Mode, OptimizeVersion, ProviderId } from '@/lib/types';
 
 interface OptimizeState {
@@ -164,6 +166,19 @@ export function useOptimizePrompt() {
 
         applyBuffer();
 
+        // streamText can fail after response headers are sent (e.g. a 402
+        // RESOURCE_EXHAUSTED). The server wraps that into a detectable
+        // envelope so we can surface it instead of showing an empty result.
+        const streamError = extractStreamError(buffer);
+        if (streamError) {
+          setState((s) => ({
+            ...s,
+            isLoading: false,
+            error: streamError,
+          }));
+          return;
+        }
+
         const { optimizedText, explanation, changes } = splitOptimizedOutput(buffer);
 
         setState((s) => ({
@@ -175,10 +190,13 @@ export function useOptimizePrompt() {
         }));
       } catch (err) {
         if (controller.signal.aborted) return;
+        const message = err instanceof Error ? err.message : 'Something went wrong';
+        // Add hint for retryable errors
+        const hint = isRetryableProviderError(err) ? ' (may resolve on retry)' : '';
         setState((s) => ({
           ...s,
           isLoading: false,
-          error: err instanceof Error ? err.message : 'Something went wrong',
+          error: message + hint,
         }));
       } finally {
         if (abortRef.current === controller) abortRef.current = null;

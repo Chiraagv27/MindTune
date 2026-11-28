@@ -10,7 +10,6 @@ MindTune is an AI-powered prompt optimiser that transforms rough, unstructured i
 
 ### Core
 - **Voice-to-Prompt**: Click the mic, speak naturally, and MindTune transcribes and tunes your prompt automatically.
-- **Live Quality Score**: A circular speedometer scores your optimised prompt from 1 to 100 using RGB colour feedback (red → yellow → green).
 - **3 Optimisation Modes**: Developer, Beginner, and Step-by-step. Each mode changes how the AI structures and rewrites your prompt.
 - **Streaming Output**: The optimised prompt streams word-by-word, just like ChatGPT.
 
@@ -181,7 +180,6 @@ src/
 │   ├── PromptPerfectForm.tsx # Mode + provider + API key form
 │   ├── PromptPerfectActions.tsx # Tune it / Reset buttons
 │   ├── PromptPerfectOutputs.tsx # Explanation + changes + Q&A
-│   ├── PromptScoreRow.tsx   # Circular quality speedometer
 │   ├── PromptQABox.tsx      # Q&A chat interface
 │   ├── FeedbackButtons.tsx  # Thumbs up/down + feedback textarea
 │   ├── HistoryPanel.tsx     # Slide-in recent prompts panel
@@ -197,8 +195,7 @@ src/
 │   └── useLocalStorageState.ts
 └── lib/
     ├── prompts.ts           # System prompts for each mode
-    ├── promptScore.ts       # Heuristic 0–100 quality scoring
-    ├── providers.ts         # AI provider + model management
+    ├──     ├── providers.ts         # AI provider + model management
     ├── types.ts             # Shared TypeScript types
     └── client/
         └── supabase.ts      # Supabase client singleton

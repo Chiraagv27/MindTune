@@ -6,7 +6,6 @@ export interface OptimizationHistoryRow {
   optimized_prompt: string;
   mode: string;
   created_at: string;
-  prompt_score: number | null;
   explanation?: string;
   changes?: string;
   session_id: string;
@@ -15,7 +14,7 @@ export interface OptimizationHistoryRow {
 }
 
 const HISTORY_SELECT =
-  'id, original_prompt, optimized_prompt, mode, created_at, prompt_score, explanation, changes, session_id, provider, model';
+  'id, original_prompt, optimized_prompt, mode, created_at, explanation, changes, session_id, provider, model';
 
 /** Load recent runs in the browser (avoids server→Supabase timeouts on /api/history). */
 export async function fetchOptimizationHistory(userId: string): Promise<{
