@@ -53,8 +53,6 @@ export interface HistoryItem {
 
   created_at: string;
 
-  prompt_score: number | null;
-
   explanation?: string;
 
   changes?: string;
@@ -542,10 +540,6 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
                 const collectionLabel = savedCollectionByItemId[item.id];
 
                 const isSaved = Boolean(collectionLabel);
-                const score =
-                  item.prompt_score != null && Number.isFinite(item.prompt_score)
-                    ? Math.round(item.prompt_score)
-                    : null;
 
                 return (
 
@@ -576,12 +570,7 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
                         <span className={`recent-drawer-mode-chip recent-drawer-chip--${tone}`}>
                           {modeDisplayLabel(item.mode)}
                         </span>
-                        {score != null ? (
-                          <span className={`recent-drawer-score-badge recent-drawer-score-badge--${tone}`}>
-                            {score}/100
-                          </span>
-                        ) : null}
-                      </div>
+                                              </div>
                     </div>
 
                     <h3 className="recent-drawer-card-title">{historyCardTitle(item.original_prompt, 64)}</h3>
