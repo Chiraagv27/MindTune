@@ -59,16 +59,28 @@ function authParam(name: string): string | null {
   return search.get(name) || hash.get(name);
 }
 
-/** Finish a Google (or other) OAuth redirect. The PKCE verifier lives in browser storage, so this must run on the client. */
-export async function completeOAuthRedirect(): Promise<{ error: string | null }> {
+/** Browser client for the Google redirect. PKCE stores the code verifier here and exchanges it on return. */
+function createPkceClient(): SupabaseClient | null {
   const url = publicSupabaseUrl();
   const anonKey = publicSupabaseAnonKey();
-  if (!url || !anonKey) return { error: 'Supabase credentials missing' };
+  if (!url || !anonKey) return null;
+
+  return createClient(url, anonKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      flowType: 'pkce',
+    },
+  });
+}
+
+/** Finish a Google (or other) OAuth redirect. The PKCE verifier lives in browser storage, so this must run on the client. */
+export async function completeOAuthRedirect(): Promise<{ error: string | null }> {
   if (typeof window === 'undefined') return { error: 'OAuth can only be completed in the browser' };
 
-  const client = createClient(url, anonKey, {
-    auth: { detectSessionInUrl: false, persistSession: true, flowType: 'pkce' },
-  });
+  const client = createPkceClient();
+  if (!client) return { error: 'Supabase credentials missing' };
 
   const oauthError = authParam('error_description') || authParam('error');
   if (oauthError) return { error: oauthError };
@@ -105,7 +117,7 @@ export async function completeOAuthRedirect(): Promise<{ error: string | null }>
  * Use a Supabase Auth custom domain plus Google OAuth branding "MindTune" (see README section 5).
  */
 export async function signInWithGoogle(intent: 'login' | 'signup'): Promise<{ error: string | null }> {
-  const client = getSupabaseClient();
+  const client = createPkceClient();
   if (!client) return { error: 'Supabase client not initialized' };
   if (typeof window === 'undefined') return { error: 'Google sign-in must run in the browser' };
 
