@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { getSupabaseAdminClient } from '@/lib/client/supabase';
+import { getSupabaseAdminClient } from '@/lib/server/adminClient';
 
 /**
  * POST /api/auth/delete-account
@@ -35,24 +35,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
     }
 
-    // Delete dependent rows first.
-    const tables = ['optimization_qa', 'pp_saved_prompts', 'optimization_logs', 'personal_info'];
-    for (const table of tables) {
-      const { error } = await admin.from(table).delete().eq('user_id', target);
-      if (error && table !== 'personal_info' && table !== 'optimization_qa') {
-        console.error(`delete-account: failed to clear ${table}:`, error);
-      }
-    }
-
-    // optimization_qa rows are linked by session_id; delete via the sessions that
-    // belonged to this user.
     const { data: sessions } = await admin
       .from('optimization_logs')
       .select('session_id')
       .eq('user_id', target);
     const sessionIds = (sessions ?? []).map((row: { session_id: string }) => row.session_id).filter(Boolean);
     if (sessionIds.length > 0) {
-      await admin.from('optimization_qa').delete().in('session_id', sessionIds);
+      const { error } = await admin.from('optimization_qa').delete().in('session_id', sessionIds);
+      if (error) console.error('delete-account: failed to clear optimization_qa:', error);
+    }
+
+    const tables = ['pp_saved_prompts', 'optimization_logs', 'personal_info'] as const;
+    for (const table of tables) {
+      const { error } = await admin.from(table).delete().eq('user_id', target);
+      if (error && table !== 'personal_info') {
+        console.error(`delete-account: failed to clear ${table}:`, error);
+      }
     }
 
     // Finally remove the auth user (triggers cascade any remaining rows).

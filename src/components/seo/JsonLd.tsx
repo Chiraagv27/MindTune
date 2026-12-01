@@ -1,6 +1,10 @@
+'use client';
+
+import { useNonce } from '@/components/NonceProvider';
 import { getSiteUrl, SITE_NAME, SITE_TAGLINE, DEFAULT_DESCRIPTION } from '@/lib/site';
 
 export function SiteJsonLd() {
+  const nonce = useNonce();
   const url = getSiteUrl();
   const graph = {
     '@context': 'https://schema.org',
@@ -25,6 +29,7 @@ export function SiteJsonLd() {
 
   return (
     <script
+      nonce={nonce}
       type="application/ld+json"
       dangerouslySetInnerHTML={{ __html: JSON.stringify(graph) }}
     />
@@ -32,6 +37,7 @@ export function SiteJsonLd() {
 }
 
 export function BreadcrumbJsonLd({ items }: { items: { name: string; href: string }[] }) {
+  const nonce = useNonce();
   const url = getSiteUrl();
   const data = {
     '@context': 'https://schema.org',
@@ -45,6 +51,6 @@ export function BreadcrumbJsonLd({ items }: { items: { name: string; href: strin
   };
 
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
   );
 }

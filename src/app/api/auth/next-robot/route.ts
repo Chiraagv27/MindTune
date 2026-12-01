@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'crypto';
 import { type NextRequest, NextResponse } from 'next/server';
-import { getSupabaseAdminClient } from '@/lib/client/supabase';
+import { getSupabaseAdminClient } from '@/lib/server/adminClient';
 
 function robotFromSeed(seed: string) {
   const hash = createHash('md5').update(seed).digest('hex');

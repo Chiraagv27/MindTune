@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 import { getModeSystemPrompt } from '@/lib/prompts';
 import { splitOptimizedOutput } from '@/lib/delimiter';
 import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/providers';
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { MAX_PROMPT_CHARS, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import type { Mode, OptimizeRequest, OptimizeVersion, ProviderId } from '@/lib/types';
 
@@ -36,12 +36,15 @@ export async function POST(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`optimize:${auth.user.id}:${clientIp(req)}`, 20, 10 * 60 * 1000);
+    const limited = rateLimit(`optimize:${auth.user.id}`, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS);
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
     if (!prompt) {
       return Response.json({ error: 'prompt is required' }, { status: 400 });
+    }
+    if (prompt.length > MAX_PROMPT_CHARS) {
+      return Response.json({ error: 'Prompt is too long.' }, { status: 400 });
     }
 
     const mode: Mode = isMode(body.mode) ? body.mode : 'developer';

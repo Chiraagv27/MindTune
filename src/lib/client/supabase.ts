@@ -2,7 +2,6 @@ import { processLock } from '@supabase/auth-js';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 let cached: SupabaseClient | null = null;
-let adminCached: SupabaseClient | null = null;
 
 /** Turbopack can fail to inline NEXT_PUBLIC_* when using optional chaining on the value; use explicit string checks. */
 function publicSupabaseUrl(): string {
@@ -12,11 +11,6 @@ function publicSupabaseUrl(): string {
 
 function publicSupabaseAnonKey(): string {
   const v = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  return typeof v === 'string' ? v.trim() : '';
-}
-
-function serviceRoleKey(): string {
-  const v = process.env.SUPABASE_SERVICE_ROLE_KEY;
   return typeof v === 'string' ? v.trim() : '';
 }
 
@@ -143,17 +137,5 @@ async function rejectOAuthLoginIfAccountWasJustCreated(client: SupabaseClient): 
 
   await client.auth.signOut();
   return { error: 'SIGNUP_REQUIRED' };
-}
-
-/** Server-only: uses service role key, bypasses RLS. Use for trusted server operations. */
-export function getSupabaseAdminClient(): SupabaseClient | null {
-  if (adminCached) return adminCached;
-
-  const url = publicSupabaseUrl();
-  const key = serviceRoleKey();
-  if (!url || !key) return null;
-
-  adminCached = createClient(url, key);
-  return adminCached;
 }
 
