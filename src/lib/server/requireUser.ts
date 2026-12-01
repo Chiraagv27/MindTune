@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { getSupabaseAdminClient } from '@/lib/client/supabase';
+import { getSupabaseAdminClient } from '@/lib/server/adminClient';
 
 type AdminClient = NonNullable<ReturnType<typeof getSupabaseAdminClient>>;
 type AuthUser = NonNullable<Awaited<ReturnType<AdminClient['auth']['getUser']>>['data']['user']>;

@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { getSupabaseAdminClient } from '@/lib/client/supabase';
+import { getSupabaseAdminClient } from '@/lib/server/adminClient';
 
 /** Copies the signed-in account email and username into profile, login, and provider records. */
 export async function POST(req: NextRequest) {

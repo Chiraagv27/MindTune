@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+/** Each signed-in account may tune this many prompts per window. */
+export const OPTIMIZE_USER_LIMIT = 20;
+export const OPTIMIZE_WINDOW_MS = 10 * 60 * 1000;
+export const MAX_PROMPT_CHARS = 12_000;
+
 type Bucket = { count: number; reset: number };
 
 const buckets = new Map<string, Bucket>();

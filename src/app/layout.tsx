@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { headers } from "next/headers";
 import { CookieConsent } from "@/components/consent/CookieConsent";
+import { NonceProvider } from "@/components/NonceProvider";
 import { RecentPromptsDrawerHost } from "@/components/RecentPromptsDrawerHost";
 import { SiteJsonLd } from "@/components/seo/JsonLd";
 import { ToastProvider } from "@/components/ui/ToastProvider";
@@ -24,7 +26,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = rootMetadata;
 
-function AppInitScript() {
+function AppInitScript({ nonce }: { nonce?: string }) {
   const code = `
 (() => {
   try {
@@ -38,28 +40,32 @@ function AppInitScript() {
   } catch {}
 })();`.trim();
 
-  return <script dangerouslySetInnerHTML={{ __html: code }} />;
+  return <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: code }} />;
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
+
   return (
     <html lang="en" className="dark" suppressHydrationWarning style={{ colorScheme: 'dark' }}>
       <head>
-        <AppInitScript />
+        <AppInitScript nonce={nonce} />
       </head>
       <body
         className={`${jakarta.variable} ${geistMono.variable} font-sans antialiased`}
       >
-        <SiteJsonLd />
-        <ToastProvider>
-          {children}
-          <RecentPromptsDrawerHost />
-          <CookieConsent />
-        </ToastProvider>
+        <NonceProvider nonce={nonce}>
+          <SiteJsonLd />
+          <ToastProvider>
+            {children}
+            <RecentPromptsDrawerHost />
+            <CookieConsent />
+          </ToastProvider>
+        </NonceProvider>
       </body>
     </html>
   );

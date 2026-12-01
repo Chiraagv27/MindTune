@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 import { getModeSystemPrompt } from '@/lib/prompts';
 import { splitOptimizedOutput } from '@/lib/delimiter';
 import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/providers';
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { MAX_PROMPT_CHARS, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import { wrapStreamWithError } from '@/lib/server/streamError';
 import type { Mode, OptimizeRequest, OptimizeVersion, ProviderId } from '@/lib/types';
@@ -36,17 +36,25 @@ function resolveModelId(modelIds: string[], modelOverride?: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as Partial<OptimizeRequest>;
-
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`optimize:${auth.user.id}:${clientIp(req)}`, 20, 10 * 60 * 1000);
+    const limited = rateLimit(`optimize:${auth.user.id}`, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS);
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
+
+    let body: Partial<OptimizeRequest>;
+    try {
+      body = (await req.json()) as Partial<OptimizeRequest>;
+    } catch {
+      return Response.json({ error: 'Invalid request.' }, { status: 400 });
+    }
 
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
     if (!prompt) {
       return Response.json({ error: 'prompt is required' }, { status: 400 });
+    }
+    if (prompt.length > MAX_PROMPT_CHARS) {
+      return Response.json({ error: 'Prompt is too long.' }, { status: 400 });
     }
 
     const mode: Mode = isMode(body.mode) ? body.mode : 'developer';
@@ -136,7 +144,7 @@ export async function POST(req: NextRequest) {
       headers: upstream.headers,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to optimize prompt';
-    return Response.json({ error: message }, { status: 500 });
+    console.error('[api/optimize]', err);
+    return Response.json({ error: 'Failed to optimize prompt' }, { status: 500 });
   }
 }

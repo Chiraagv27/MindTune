@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <LegalDocumentLayout
       title="Privacy policy"
-      updated="17 October 2026"
+      updated="1 December 2026"
       breadcrumbs={[
         { name: 'Home', href: '/welcome' },
         { name: 'Privacy policy', href: '/privacy' },

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-/** Product-accurate privacy policy. Replace CONTACT_EMAIL and OPERATOR_NAME before production launch. */
+/** Privacy policy shown on the public site. */
 const OPERATOR_NAME = 'MindTune';
 const CONTACT_EMAIL = 'chiraagv62@gmail.com';
 
@@ -16,8 +16,7 @@ export function PrivacyPolicyContent() {
       <h2>1. Who we are</h2>
       <p>
         {OPERATOR_NAME} is a web application that helps you turn rough ideas into clearer AI prompts. The service is
-        operated by the entity named on this site (replace <strong>{CONTACT_EMAIL}</strong> with your official operator
-        name and contact details when you launch publicly).
+        operated by the person you can reach at the email below.
       </p>
       <p>
         Questions about privacy? Email us at{' '}
