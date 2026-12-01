@@ -4,7 +4,8 @@ import type { NextRequest } from 'next/server';
 import { getModeSystemPrompt } from '@/lib/prompts';
 import { splitOptimizedOutput } from '@/lib/delimiter';
 import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/providers';
-import { getSupabaseAdminClient } from '@/lib/client/supabase';
+import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { requireUser } from '@/lib/server/requireUser';
 import { wrapStreamWithError } from '@/lib/server/streamError';
 import type { Mode, OptimizeRequest, OptimizeVersion, ProviderId } from '@/lib/types';
 
@@ -37,6 +38,12 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as Partial<OptimizeRequest>;
 
+    const auth = await requireUser(req);
+    if ('error' in auth) return auth.error;
+
+    const limited = rateLimit(`optimize:${auth.user.id}:${clientIp(req)}`, 20, 10 * 60 * 1000);
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
+
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
     if (!prompt) {
       return Response.json({ error: 'prompt is required' }, { status: 400 });
@@ -46,14 +53,6 @@ export async function POST(req: NextRequest) {
     const provider: ProviderId = isProvider(body.provider) ? body.provider : 'google';
     const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : undefined;
     const modelOverride = typeof body.model === 'string' ? body.model.trim() : undefined;
-
-    console.log('[API] Optimize Request:', {
-      mode,
-      provider,
-      hasApiKey: !!apiKey,
-      apiKeyLength: apiKey?.length,
-      modelOverride,
-    });
 
     // Check if we have a key (either BYOK or server-side)
     const hasKey = apiKey || hasServerKey(provider);
@@ -72,14 +71,11 @@ export async function POST(req: NextRequest) {
     const model = getLanguageModel({ provider, model: modelId, apiKey }, modelId);
 
     const sessionId = typeof body.session_id === 'string' ? body.session_id.trim() : '';
-    const userId = typeof body.user_id === 'string' ? body.user_id.trim() : null;
     const version = (body.version === 'v1' || body.version === 'v2' ? body.version : 'v2') as OptimizeVersion;
     if (sessionId) {
-      const supabase = getSupabaseAdminClient();
-      if (supabase) {
-        const { error } = await supabase.from('optimization_logs').insert({
+      const { error } = await auth.admin.from('optimization_logs').insert({
           session_id: sessionId,
-          user_id: userId,
+          user_id: auth.user.id,
           mode,
           version,
           provider,
@@ -92,7 +88,6 @@ export async function POST(req: NextRequest) {
         if (error) {
           console.error('Failed to insert optimization log:', error);
         }
-      }
     }
 
     const result = streamText({
@@ -102,11 +97,9 @@ export async function POST(req: NextRequest) {
       maxOutputTokens: 8192,
       onFinish: async ({ text }) => {
         if (!sessionId) return;
-        const supabase = getSupabaseAdminClient();
-        if (!supabase) return;
 
         const { optimizedText, explanation, changes } = splitOptimizedOutput(text);
-        const { error } = await supabase
+        const { error } = await auth.admin
           .from('optimization_logs')
           .update({
             optimized_length: optimizedText.length,
@@ -115,7 +108,8 @@ export async function POST(req: NextRequest) {
             explanation: explanation,
             changes: changes,
           })
-          .eq('session_id', sessionId);
+          .eq('session_id', sessionId)
+          .eq('user_id', auth.user.id);
         
         if (error) {
           console.error('Failed to update optimization log onFinish:', error);

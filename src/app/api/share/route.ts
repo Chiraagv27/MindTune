@@ -1,44 +1,56 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
-import { getSupabaseAdminClient } from '@/lib/client/supabase';
+
+import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { requireUser } from '@/lib/server/requireUser';
 
 export async function POST(req: NextRequest) {
   try {
-    const { session_id } = await req.json();
-    if (!session_id) {
+    const auth = await requireUser(req);
+    if ('error' in auth) return auth.error;
+
+    const limited = rateLimit(`share:${auth.user.id}:${clientIp(req)}`, 30, 10 * 60 * 1000);
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
+
+    const { session_id } = (await req.json()) as { session_id?: string };
+    const sessionId = session_id?.trim() ?? '';
+    if (!sessionId) {
       return NextResponse.json({ error: 'session_id is required' }, { status: 400 });
     }
 
-    const supabase = getSupabaseAdminClient();
-    if (!supabase) {
-      return NextResponse.json({ error: 'Database unavailable' }, { status: 500 });
-    }
-
-    // Check if already shared
-    const { data: existing } = await supabase
+    const { data: existing, error: lookupError } = await auth.admin
       .from('optimization_logs')
       .select('share_id')
-      .eq('session_id', session_id)
+      .eq('session_id', sessionId)
+      .eq('user_id', auth.user.id)
       .maybeSingle();
 
-    if (existing?.share_id) {
+    if (lookupError) {
+      console.error('[api/share] lookup', lookupError);
+      return NextResponse.json({ error: 'Could not create a share link.' }, { status: 500 });
+    }
+    if (!existing) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+    if (existing.share_id) {
       return NextResponse.json({ share_id: existing.share_id });
     }
 
-    // Generate new share ID and save
     const share_id = nanoid(10);
-    const { error } = await supabase
+    const { error } = await auth.admin
       .from('optimization_logs')
       .update({ share_id })
-      .eq('session_id', session_id);
+      .eq('session_id', sessionId)
+      .eq('user_id', auth.user.id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error('[api/share] update', error);
+      return NextResponse.json({ error: 'Could not create a share link.' }, { status: 500 });
     }
 
     return NextResponse.json({ share_id });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Request failed';
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error('[api/share]', err);
+    return NextResponse.json({ error: 'Request failed' }, { status: 500 });
   }
 }

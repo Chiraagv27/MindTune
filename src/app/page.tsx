@@ -4,8 +4,8 @@ import { PromptPerfectApp } from '@/components/PromptPerfectApp';
 import { pageMetadata } from '@/lib/seo/metadata';
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Optimizer',
-  description: 'Tune prompts with Developer, Beginner, or Step-by-step modes. Voice input, streaming results, library, and share links.',
+  title: 'MindTune',
+  description: 'Turn a rough idea into a reusable prompt. Developer, Beginner, and Step-by-step modes, with explanations and a library.',
   path: '/',
 });
 

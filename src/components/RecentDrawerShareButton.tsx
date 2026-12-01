@@ -1,6 +1,8 @@
 'use client';
 
 import { Check, Loader2, Share2 } from 'lucide-react';
+
+import { authHeaders } from '@/lib/client/authHeader';
 import { useState } from 'react';
 
 type ShareState = 'idle' | 'loading' | 'copied' | 'error';
@@ -20,7 +22,7 @@ export function RecentDrawerShareButton({ sessionId }: RecentDrawerShareButtonPr
     try {
       const res = await fetch('/api/share', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ session_id: sessionId }),
       });
       const data = (await res.json()) as { share_id?: string; error?: string };

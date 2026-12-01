@@ -2,7 +2,8 @@ import { generateText } from 'ai';
 import type { NextRequest } from 'next/server';
 
 import { getLanguageModel, hasServerKey, resolveModelList } from '@/lib/providers';
-import { getSupabaseAdminClient } from '@/lib/client/supabase';
+import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { requireUser } from '@/lib/server/requireUser';
 import type { ProviderId } from '@/lib/types';
 
 function isProvider(value: unknown): value is ProviderId {
@@ -42,15 +43,17 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Missing API key for this provider' }, { status: 400 });
     }
 
-    const supabase = getSupabaseAdminClient();
-    if (!supabase) {
-      return Response.json({ error: 'Database unavailable' }, { status: 503 });
-    }
+    const auth = await requireUser(req);
+    if ('error' in auth) return auth.error;
 
-    const { data: log, error: logErr } = await supabase
+    const limited = rateLimit(`qa:${auth.user.id}:${clientIp(req)}`, 30, 10 * 60 * 1000);
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
+
+    const { data: log, error: logErr } = await auth.admin
       .from('optimization_logs')
       .select('session_id')
       .eq('session_id', session_id)
+      .eq('user_id', auth.user.id)
       .maybeSingle();
 
     if (logErr) {
@@ -61,7 +64,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Session not found' }, { status: 404 });
     }
 
-    const { error: insUserErr } = await supabase.from('optimization_qa').insert({
+    const { error: insUserErr } = await auth.admin.from('optimization_qa').insert({
       session_id,
       role: 'user',
       content: question,
@@ -95,7 +98,7 @@ Do not invent API keys or instructions that were not present in the optimized pr
 
     const answer = text.trim() || 'Sorry, no answer was generated.';
 
-    const { error: insAsstErr } = await supabase.from('optimization_qa').insert({
+    const { error: insAsstErr } = await auth.admin.from('optimization_qa').insert({
       session_id,
       role: 'assistant',
       content: answer,

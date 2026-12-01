@@ -1,3 +1,4 @@
+import { authHeaders } from '@/lib/client/authHeader';
 import type { Mode, ProviderId } from '@/lib/types';
 
 export interface OptimizeApiArgs {
@@ -45,7 +46,7 @@ async function readErrorMessage(res: Response): Promise<string> {
 export async function postOptimizeSync(args: OptimizeApiArgs): Promise<OptimizeSyncResult> {
   const res = await fetch('/api/optimize-sync', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: await authHeaders({ 'content-type': 'application/json' }),
     body: JSON.stringify({
       prompt: args.prompt.trim(),
       mode: args.mode,
@@ -70,7 +71,7 @@ export async function postOptimizeStream(args: OptimizeApiArgs): Promise<{
 }> {
   const res = await fetch('/api/optimize', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: await authHeaders({ 'content-type': 'application/json' }),
     body: JSON.stringify({
       prompt: args.prompt.trim(),
       mode: args.mode,

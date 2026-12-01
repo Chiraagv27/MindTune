@@ -1,21 +1,27 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { getSupabaseAdminClient } from '@/lib/client/supabase';
 
-/** POST /api/auth/account-exists  Body: { email: string } */
+import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { requireUser } from '@/lib/server/requireUser';
+
+/**
+ * POST /api/auth/account-exists
+ * Signed-in only. Anonymous callers cannot probe whether an email is registered.
+ */
 export async function POST(req: NextRequest) {
   try {
-    const { email } = await req.json() as { email?: string };
+    const auth = await requireUser(req);
+    if ('error' in auth) return auth.error;
+
+    const limited = rateLimit(`account-exists:${auth.user.id}:${clientIp(req)}`, 20, 10 * 60 * 1000);
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
+
+    const { email } = (await req.json()) as { email?: string };
     const lookup = email?.trim();
     if (!lookup) {
       return NextResponse.json({ error: 'email is required' }, { status: 400 });
     }
 
-    const admin = getSupabaseAdminClient();
-    if (!admin) {
-      return NextResponse.json({ error: 'Admin client not configured' }, { status: 500 });
-    }
-
-    const { data, error } = await admin.rpc('auth_email_exists', { lookup_email: lookup });
+    const { data, error } = await auth.admin.rpc('auth_email_exists', { lookup_email: lookup });
     if (error) throw error;
 
     return NextResponse.json({ exists: Boolean(data) });

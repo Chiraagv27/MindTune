@@ -1,37 +1,33 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { getSupabaseAdminClient } from '@/lib/client/supabase';
+import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { requireUser } from '@/lib/server/requireUser';
 
-/** GET /api/history?user_id=<uuid>: recent optimizations for the signed-in user */
+/** GET /api/history: recent optimizations for the signed-in user only. */
 export async function GET(req: NextRequest) {
   try {
-    const user_id = req.nextUrl.searchParams.get('user_id')?.trim();
-    if (!user_id) {
-      return NextResponse.json({ error: 'user_id is required' }, { status: 400 });
-    }
+    const auth = await requireUser(req);
+    if ('error' in auth) return auth.error;
 
-    const supabase = getSupabaseAdminClient();
-    if (!supabase) {
-      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 });
-    }
+    const limited = rateLimit(`history:${auth.user.id}:${clientIp(req)}`, 60, 10 * 60 * 1000);
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
-    const { data, error } = await supabase
+    const { data, error } = await auth.admin
       .from('optimization_logs')
       .select(
         'id, original_prompt, optimized_prompt, mode, created_at, explanation, changes, session_id, provider, model',
       )
-      .eq('user_id', user_id)
+      .eq('user_id', auth.user.id)
       .order('created_at', { ascending: false });
 
     if (error) {
       console.error('[api/history]', error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: 'Could not load history.' }, { status: 500 });
     }
 
     return NextResponse.json({ history: data ?? [] });
   } catch (err) {
     console.error('[api/history]', err);
-    const message = err instanceof Error ? err.message : 'Internal server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

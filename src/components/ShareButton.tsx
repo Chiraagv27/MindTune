@@ -4,6 +4,7 @@ import { Check, Copy, Loader2, Share2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { useToast } from '@/components/ui/ToastProvider';
+import { authHeaders } from '@/lib/client/authHeader';
 
 interface ShareButtonProps {
   sessionId?: string | null;
@@ -23,7 +24,7 @@ export function ShareButton({ sessionId }: ShareButtonProps) {
     try {
       const res = await fetch('/api/share', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ session_id: sessionId }),
       });
       const data = await res.json();
