@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabase
       .from('optimization_logs')
       .select(
-        'id, original_prompt, optimized_prompt, mode, created_at, prompt_score, explanation, changes, session_id, provider, model',
+        'id, original_prompt, optimized_prompt, mode, created_at, explanation, changes, session_id, provider, model',
       )
       .eq('user_id', user_id)
       .order('created_at', { ascending: false });

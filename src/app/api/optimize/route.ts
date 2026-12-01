@@ -5,6 +5,7 @@ import { getModeSystemPrompt } from '@/lib/prompts';
 import { splitOptimizedOutput } from '@/lib/delimiter';
 import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/providers';
 import { getSupabaseAdminClient } from '@/lib/client/supabase';
+import { wrapStreamWithError } from '@/lib/server/streamError';
 import type { Mode, OptimizeRequest, OptimizeVersion, ProviderId } from '@/lib/types';
 
 function isMode(value: unknown): value is Mode {
@@ -87,7 +88,6 @@ export async function POST(req: NextRequest) {
           original_prompt: prompt,
           optimized_length: 0,
           explanation_length: 0,
-          prompt_score: null,
         });
         if (error) {
           console.error('Failed to insert optimization log:', error);
@@ -111,7 +111,6 @@ export async function POST(req: NextRequest) {
           .update({
             optimized_length: optimizedText.length,
             explanation_length: explanation.length + changes.length,
-            prompt_score: null,
             optimized_prompt: optimizedText,
             explanation: explanation,
             changes: changes,
@@ -125,11 +124,22 @@ export async function POST(req: NextRequest) {
     });
 
     // We stream plain text; the client splits `---EXPLANATION---` live.
-    return result.toTextStreamResponse({
+    //
+    // streamText can fail *after* response headers are sent (e.g. a 402
+    // RESOURCE_EXHAUSTED from the provider). Without wrapping, the client
+    // receives a 200 with an empty body and shows nothing. wrapStreamWithError
+    // turns a mid-stream failure into a detectable error envelope.
+    const upstream = result.toTextStreamResponse({
       headers: {
         'x-promptperfect-provider': provider,
         'x-promptperfect-model': modelId,
       },
+    });
+    // Response.body is read-only, so build a new response that wraps the stream.
+    return new Response(wrapStreamWithError(upstream.body as ReadableStream<Uint8Array>), {
+      status: upstream.status,
+      statusText: upstream.statusText,
+      headers: upstream.headers,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to optimize prompt';
