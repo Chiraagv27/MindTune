@@ -19,6 +19,7 @@ import { useApiConfig } from '@/hooks/useApiConfig';
 import { useLocalStorageState } from '@/hooks/useLocalStorageState';
 import { useOptimizePrompt } from '@/hooks/useOptimizePrompt';
 import { clearLocalAuthSession, getClientSession, isAuthNetworkError } from '@/lib/client/authSession';
+import { authHeaders } from '@/lib/client/authHeader';
 import { getSupabaseClient } from '@/lib/client/supabase';
 import { useAuthUserEmail } from '@/hooks/useAuthUserEmail';
 import { normalizeAppMode } from '@/lib/modeStyles';
@@ -327,7 +328,9 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
       });
 
       try {
-        const res = await fetch(`/api/qa-history?session_id=${item.session_id}`);
+        const res = await fetch(`/api/qa-history?session_id=${encodeURIComponent(item.session_id)}`, {
+          headers: await authHeaders(),
+        });
         if (res.ok) {
           const data = await res.json();
           setInitialQAMessages(data.messages || []);
@@ -543,8 +546,9 @@ export function PromptPerfectApp() {
   if (loadingSession) {
     return (
       <MindTuneShell>
-        <div className="flex min-h-screen items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-700 border-t-sky-400" />
+        <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+          <p className="text-lg font-semibold tracking-tight text-zinc-50">MindTune</p>
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-400/30 border-t-sky-300" />
         </div>
       </MindTuneShell>
     );

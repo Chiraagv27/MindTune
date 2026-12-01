@@ -3,6 +3,7 @@
 import { Send } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { LazyMarkdown } from '@/components/LazyMarkdown';
+import { authHeaders } from '@/lib/client/authHeader';
 import type { ProviderId } from '@/lib/types';
 
 type QAMessage = { role: 'user' | 'assistant'; content: string };
@@ -45,7 +46,7 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, in
     try {
       const res = await fetch('/api/qa', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: await authHeaders({ 'content-type': 'application/json' }),
         body: JSON.stringify({
           prompt: optimizedPrompt,
           explanation,

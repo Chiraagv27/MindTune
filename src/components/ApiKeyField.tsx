@@ -2,6 +2,7 @@
 
 import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { authHeaders } from '@/lib/client/authHeader';
 import type { ProviderId } from '@/lib/types';
 
 type VerifyStatus = 'idle' | 'loading' | 'valid' | 'invalid';
@@ -45,7 +46,7 @@ export function ApiKeyField({
     try {
       const res = await fetch('/api/verify-key', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ provider, apiKey: value.trim() }),
       });
       const data = await res.json();
