@@ -31,6 +31,7 @@ export function SiteJsonLd() {
     <script
       nonce={nonce}
       type="application/ld+json"
+      suppressHydrationWarning
       dangerouslySetInnerHTML={{ __html: JSON.stringify(graph) }}
     />
   );
@@ -51,6 +52,11 @@ export function BreadcrumbJsonLd({ items }: { items: { name: string; href: strin
   };
 
   return (
-    <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <script
+      nonce={nonce}
+      type="application/ld+json"
+      suppressHydrationWarning
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+    />
   );
 }

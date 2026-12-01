@@ -40,7 +40,7 @@ function AppInitScript({ nonce }: { nonce?: string }) {
   } catch {}
 })();`.trim();
 
-  return <script nonce={nonce} dangerouslySetInnerHTML={{ __html: code }} />;
+  return <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: code }} />;
 }
 
 export default async function RootLayout({
