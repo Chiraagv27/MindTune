@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 const OPERATOR_NAME = 'MindTune';
-const CONTACT_EMAIL = 'legal@example.com';
+const CONTACT_EMAIL = 'chiraagv62@gmail.com';
 
 export function TermsAndConditionsContent() {
   return (
@@ -147,13 +147,12 @@ export function TermsAndConditionsContent() {
 
       <h2>14. Governing law and disputes</h2>
       <p>
-        <strong>Replace this section before launch</strong> with the governing law and dispute resolution approach for
-        your business (for example the laws of your country or state, courts or arbitration venue). Until then, parties
-        should attempt good-faith resolution by contacting{' '}
+        These Terms are governed by the laws of India. If a dispute arises, contact us at{' '}
         <a href={`mailto:${CONTACT_EMAIL}`} className="text-sky-400 hover:text-sky-300">
           {CONTACT_EMAIL}
-        </a>
-        .
+        </a>{' '}
+        and we will try to resolve it in good faith before either party starts a formal claim. If we cannot resolve it
+        that way, the courts of India have jurisdiction.
       </p>
 
       <h2>15. Changes to these Terms</h2>

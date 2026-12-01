@@ -36,13 +36,18 @@ function resolveModelId(modelIds: string[], modelOverride?: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as Partial<OptimizeRequest>;
-
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
     const limited = rateLimit(`optimize:${auth.user.id}`, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS);
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
+
+    let body: Partial<OptimizeRequest>;
+    try {
+      body = (await req.json()) as Partial<OptimizeRequest>;
+    } catch {
+      return Response.json({ error: 'Invalid request.' }, { status: 400 });
+    }
 
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
     if (!prompt) {
@@ -139,7 +144,7 @@ export async function POST(req: NextRequest) {
       headers: upstream.headers,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to optimize prompt';
-    return Response.json({ error: message }, { status: 500 });
+    console.error('[api/optimize]', err);
+    return Response.json({ error: 'Failed to optimize prompt' }, { status: 500 });
   }
 }
