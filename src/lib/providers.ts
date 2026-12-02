@@ -100,8 +100,10 @@ export function isRetryableProviderError(err: unknown): boolean {
 }
 
 export function resolveModelList(selection: ProviderSelection): string[] {
-  if (selection.model?.trim()) return [selection.model.trim()];
-  return getDefaultModels(selection.provider);
+  const allowed = getDefaultModels(selection.provider);
+  const requested = selection.model?.trim();
+  if (requested && allowed.includes(requested)) return [requested];
+  return allowed;
 }
 
 export function getLanguageModel(selection: ProviderSelection, modelId: string) {

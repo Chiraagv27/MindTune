@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { authHeaders } from '@/lib/client/authHeader';
 import { getSessionUser } from '@/lib/client/authSession';
 import { getSupabaseClient } from '@/lib/client/supabase';
 import { X, Trash2, LogOut, AlertTriangle } from 'lucide-react';
@@ -15,19 +16,29 @@ export function SettingsModal({ isOpen, onClose, onLogout }: SettingsModalProps)
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletePhrase, setDeletePhrase] = useState('');
 
   const handleDeleteAccount = async () => {
     setDeleteLoading(true);
     const supabase = getSupabaseClient();
-    if (!supabase) return;
+    if (!supabase) {
+      setDeleteLoading(false);
+      return;
+    }
 
     try {
       const { user } = await getSessionUser(supabase);
       if (!user) throw new Error('No user found');
 
+      if (deletePhrase.trim().toUpperCase() !== 'DELETE') {
+        setDeleteError('Type DELETE to confirm.');
+        setDeleteLoading(false);
+        return;
+      }
+
       const res = await fetch('/api/auth/delete-account', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ userId: user.id }),
       });
 
@@ -100,22 +111,34 @@ export function SettingsModal({ isOpen, onClose, onLogout }: SettingsModalProps)
                   <div className="flex-1">
                     <p className="text-sm font-medium text-rose-200">Are you absolutely sure?</p>
                     <p className="mt-1 text-xs text-rose-300/80">
-                      This will immediately delete your account, prompt history, and all settings.
-                      This cannot be undone.
+                      Type DELETE to remove this account, its prompt history, and its settings.
                     </p>
+                    <input
+                      value={deletePhrase}
+                      onChange={(event) => setDeletePhrase(event.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="DELETE"
+                      aria-label="Type DELETE to confirm"
+                      className="mt-3 w-full rounded-lg border border-rose-900/60 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600"
+                    />
                     {deleteError && (
                       <p className="mt-2 text-xs text-rose-400">{deleteError}</p>
                     )}
                     <div className="mt-4 flex gap-2">
                       <button
                         onClick={handleDeleteAccount}
-                        disabled={deleteLoading}
+                        disabled={deleteLoading || deletePhrase.trim().toUpperCase() !== 'DELETE'}
                         className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                       >
                         {deleteLoading ? 'Deleting…' : 'Yes, delete everything'}
                       </button>
                       <button
-                        onClick={() => setShowDeleteConfirm(false)}
+                        onClick={() => {
+                          setShowDeleteConfirm(false);
+                          setDeletePhrase('');
+                          setDeleteError(null);
+                        }}
                         disabled={deleteLoading}
                         className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
                       >

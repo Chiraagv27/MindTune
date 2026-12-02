@@ -2,7 +2,16 @@ import { generateText } from 'ai';
 import type { NextRequest } from 'next/server';
 
 import { getLanguageModel, hasServerKey, resolveModelList } from '@/lib/providers';
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import {
+  consumeSharedLimit,
+  DAILY_WINDOW_MS,
+  MAX_PROMPT_CHARS,
+  MAX_QA_QUESTION_CHARS,
+  QA_DAILY_LIMIT,
+  QA_USER_LIMIT,
+  QA_WINDOW_MS,
+  tooManyRequests,
+} from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import type { ProviderId } from '@/lib/types';
 
@@ -17,8 +26,16 @@ function isProvider(value: unknown): value is ProviderId {
 
 /** POST /api/qa: answer a follow-up question about the optimized prompt; persists Q&A rows */
 export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if ('error' in auth) return auth.error;
+
+  const burst = await consumeSharedLimit(`qa:${auth.user.id}`, QA_USER_LIMIT, QA_WINDOW_MS);
+  if (!burst.ok) return tooManyRequests(burst.retryAfter);
+  const daily = await consumeSharedLimit(`qa-day:${auth.user.id}`, QA_DAILY_LIMIT, DAILY_WINDOW_MS);
+  if (!daily.ok) return tooManyRequests(daily.retryAfter);
+
   try {
-    const body = (await req.json()) as {
+    let body: {
       prompt?: unknown;
       explanation?: unknown;
       question?: unknown;
@@ -26,6 +43,11 @@ export async function POST(req: NextRequest) {
       apiKey?: unknown;
       session_id?: unknown;
     };
+    try {
+      body = (await req.json()) as typeof body;
+    } catch {
+      return Response.json({ error: 'Invalid request.' }, { status: 400 });
+    }
 
     const optimizedPrompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
     const explanation = typeof body.explanation === 'string' ? body.explanation.trim() : '';
@@ -37,17 +59,18 @@ export async function POST(req: NextRequest) {
     if (!optimizedPrompt || !question || !session_id || !provider) {
       return Response.json({ error: 'prompt, question, session_id, and provider are required' }, { status: 400 });
     }
+    if (
+      question.length > MAX_QA_QUESTION_CHARS ||
+      optimizedPrompt.length > MAX_PROMPT_CHARS ||
+      explanation.length > MAX_PROMPT_CHARS
+    ) {
+      return Response.json({ error: 'That question is too long.' }, { status: 400 });
+    }
 
     const hasKey = Boolean(apiKey) || hasServerKey(provider);
     if (!hasKey) {
       return Response.json({ error: 'Missing API key for this provider' }, { status: 400 });
     }
-
-    const auth = await requireUser(req);
-    if ('error' in auth) return auth.error;
-
-    const limited = rateLimit(`qa:${auth.user.id}:${clientIp(req)}`, 30, 10 * 60 * 1000);
-    if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { data: log, error: logErr } = await auth.admin
       .from('optimization_logs')
@@ -58,7 +81,7 @@ export async function POST(req: NextRequest) {
 
     if (logErr) {
       console.error('[api/qa] log lookup', logErr);
-      return Response.json({ error: logErr.message }, { status: 500 });
+      return Response.json({ error: 'Could not answer that question.' }, { status: 500 });
     }
     if (!log) {
       return Response.json({ error: 'Session not found' }, { status: 404 });
@@ -71,7 +94,7 @@ export async function POST(req: NextRequest) {
     });
     if (insUserErr) {
       console.error('[api/qa] insert user', insUserErr);
-      return Response.json({ error: insUserErr.message }, { status: 500 });
+      return Response.json({ error: 'Could not answer that question.' }, { status: 500 });
     }
 
     const modelIds = resolveModelList({ provider, model: '', apiKey });
@@ -110,7 +133,6 @@ Do not invent API keys or instructions that were not present in the optimized pr
     return Response.json({ answer });
   } catch (err) {
     console.error('[api/qa]', err);
-    const message = err instanceof Error ? err.message : 'Failed to answer question';
-    return Response.json({ error: message }, { status: 500 });
+    return Response.json({ error: 'Could not answer that question.' }, { status: 500 });
   }
 }

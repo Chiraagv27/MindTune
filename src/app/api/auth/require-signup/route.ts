@@ -29,6 +29,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ rejected: false });
     }
 
+    const { data: profile } = await admin
+      .from('personal_info')
+      .select('username')
+      .eq('id', data.user.id)
+      .maybeSingle();
+    const username = typeof profile?.username === 'string' ? profile.username.trim() : '';
+    if (username.length >= 3) {
+      return NextResponse.json({ rejected: false });
+    }
+
     await admin.from('pp_users').delete().eq('id', data.user.id);
     const { error: deleteError } = await admin.auth.admin.deleteUser(data.user.id);
     if (deleteError) throw deleteError;

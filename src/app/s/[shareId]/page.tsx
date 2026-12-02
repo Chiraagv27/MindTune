@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 
-import { SharedPromptNotFound } from '@/components/share/SharedPromptNotFound';
 import { SharedPromptView } from '@/components/share/SharedPromptView';
 import { formatShortDate } from '@/lib/formatDate';
 import { pageMetadata } from '@/lib/seo/metadata';
@@ -29,6 +29,7 @@ export async function generateMetadata({ params }: SharePageProps): Promise<Meta
     title: 'Shared optimized prompt',
     description: 'View a MindTune optimization shared with you—original prompt, tuned version, and explanation.',
     path: `/s/${shareId}`,
+    noIndex: true,
   });
 }
 
@@ -36,9 +37,7 @@ export default async function SharedPage({ params }: SharePageProps) {
   const { shareId } = await params;
   const data = await getSharedOptimization(shareId);
 
-  if (!data) {
-    return <SharedPromptNotFound />;
-  }
+  if (!data) notFound();
 
   return (
     <SharedPromptView

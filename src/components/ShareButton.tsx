@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Copy, Loader2, Share2 } from 'lucide-react';
+import { Check, Copy, Link2Off, Loader2, Share2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { useToast } from '@/components/ui/ToastProvider';
@@ -16,6 +16,7 @@ export function ShareButton({ sessionId }: ShareButtonProps) {
   const { toast } = useToast();
   const [shareState, setShareState] = useState<ShareState>('idle');
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
 
   if (!sessionId) return null;
 
@@ -42,8 +43,29 @@ export function ShareButton({ sessionId }: ShareButtonProps) {
     }
   };
 
+  const handleUnshare = async () => {
+    setStopping(true);
+    try {
+      const res = await fetch('/api/share', {
+        method: 'DELETE',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ session_id: sessionId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? 'Failed');
+      setShareUrl(null);
+      setShareState('idle');
+      toast('Sharing stopped', 'success');
+    } catch {
+      toast('Could not stop sharing', 'error');
+    } finally {
+      setStopping(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
       <button
         onClick={handleShare}
         disabled={shareState === 'loading'}
@@ -57,6 +79,16 @@ export function ShareButton({ sessionId }: ShareButtonProps) {
           : shareState === 'error' ? 'Failed. Try again.'
           : 'Share'}
       </button>
+      <button
+        type="button"
+        onClick={() => void handleUnshare()}
+        disabled={stopping}
+        className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-white/70 px-3 py-1.5 text-base font-semibold text-zinc-700 shadow-sm backdrop-blur transition hover:bg-white disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-300 dark:hover:bg-zinc-950"
+      >
+        {stopping ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2Off className="h-4 w-4" />}
+        Stop sharing
+      </button>
+      </div>
 
       {shareUrl && shareState === 'copied' && (
         <div className="flex items-center gap-2 rounded-2xl border border-zinc-200 bg-white/60 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/40">

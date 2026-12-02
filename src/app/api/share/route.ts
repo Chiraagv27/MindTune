@@ -54,3 +54,39 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Request failed' }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await requireUser(req);
+    if ('error' in auth) return auth.error;
+
+    const limited = rateLimit(`unshare:${auth.user.id}:${clientIp(req)}`, 30, 10 * 60 * 1000);
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
+
+    const { session_id } = (await req.json()) as { session_id?: string };
+    const sessionId = session_id?.trim() ?? '';
+    if (!sessionId) {
+      return NextResponse.json({ error: 'session_id is required' }, { status: 400 });
+    }
+
+    const { data, error } = await auth.admin
+      .from('optimization_logs')
+      .update({ share_id: null })
+      .eq('session_id', sessionId)
+      .eq('user_id', auth.user.id)
+      .select('session_id');
+
+    if (error) {
+      console.error('[api/share] unshare', error);
+      return NextResponse.json({ error: 'Could not stop sharing.' }, { status: 500 });
+    }
+    if (!data?.length) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error('[api/share] unshare', err);
+    return NextResponse.json({ error: 'Request failed' }, { status: 500 });
+  }
+}
