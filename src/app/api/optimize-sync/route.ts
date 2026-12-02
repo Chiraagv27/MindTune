@@ -6,9 +6,12 @@ import { splitOptimizedOutput } from '@/lib/delimiter';
 import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/providers';
 import {
   consumeSharedLimit,
+  consumeTokenBudget,
   DAILY_WINDOW_MS,
+  estimateOptimizeTokens,
   MAX_PROMPT_CHARS,
   OPTIMIZE_DAILY_LIMIT,
+  OPTIMIZE_DAILY_TOKEN_BUDGET,
   OPTIMIZE_USER_LIMIT,
   OPTIMIZE_WINDOW_MS,
   tooManyRequests,
@@ -60,6 +63,21 @@ export async function POST(req: NextRequest) {
     }
     if (prompt.length > MAX_PROMPT_CHARS) {
       return Response.json({ error: 'Prompt is too long.' }, { status: 400 });
+    }
+
+    const estimatedTokens = estimateOptimizeTokens(prompt.length);
+    const tokenBudget = await consumeTokenBudget(
+      auth.user.id,
+      'optimize-tokens',
+      estimatedTokens,
+      OPTIMIZE_DAILY_TOKEN_BUDGET,
+      DAILY_WINDOW_MS,
+    );
+    if (!tokenBudget.ok) {
+      return Response.json(
+        { error: 'Daily token budget exceeded. Try again tomorrow.' },
+        { status: 429, headers: { 'Retry-After': String(tokenBudget.retryAfter) } },
+      );
     }
 
     const mode: Mode = isMode(body.mode) ? body.mode : 'developer';

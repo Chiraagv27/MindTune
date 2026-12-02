@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateText } from 'ai';
 import { getLanguageModel, getDefaultModels } from '@/lib/providers';
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import type { ProviderId } from '@/lib/types';
 
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`verify-key:${auth.user.id}:${clientIp(req)}`, 10, 10 * 60 * 1000);
+    const limited = await consumeSharedLimit(`verify-key:${auth.user.id}`, 10, 10 * 60 * 1000);
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { provider, apiKey } = await req.json();

@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 
 /**
@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`resolve-login:${auth.user.id}:${clientIp(req)}`, 20, 10 * 60 * 1000);
+    const limited = await consumeSharedLimit(`resolve-login:${auth.user.id}`, 20, 10 * 60 * 1000);
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { username } = (await req.json()) as { username?: string };

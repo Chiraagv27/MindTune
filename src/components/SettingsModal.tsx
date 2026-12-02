@@ -39,7 +39,7 @@ export function SettingsModal({ isOpen, onClose, onLogout }: SettingsModalProps)
       const res = await fetch('/api/auth/delete-account', {
         method: 'POST',
         headers: await authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ userId: user.id }),
+        body: JSON.stringify({ userId: user.id, confirmationPhrase: deletePhrase }),
       });
 
       if (!res.ok) {

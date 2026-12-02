@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 
 export async function POST(req: NextRequest) {
@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`share:${auth.user.id}:${clientIp(req)}`, 30, 10 * 60 * 1000);
+    const limited = await consumeSharedLimit(`share:${auth.user.id}`, 30, 10 * 60 * 1000);
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { session_id } = (await req.json()) as { session_id?: string };
@@ -60,7 +60,7 @@ export async function DELETE(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`unshare:${auth.user.id}:${clientIp(req)}`, 30, 10 * 60 * 1000);
+    const limited = await consumeSharedLimit(`unshare:${auth.user.id}`, 30, 10 * 60 * 1000);
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { session_id } = (await req.json()) as { session_id?: string };
