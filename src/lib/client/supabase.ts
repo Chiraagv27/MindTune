@@ -83,14 +83,18 @@ export async function completeOAuthRedirect(): Promise<{ error: string | null }>
   if (!client) return { error: 'Supabase credentials missing' };
 
   const oauthError = authParam('error_description') || authParam('error');
-  if (oauthError) return { error: oauthError };
+  if (oauthError) {
+    console.error('[oauth]', oauthError);
+    return { error: 'Google sign-in did not finish. Try again.' };
+  }
 
   const code = authParam('code');
   if (code) {
     const { error } = await client.auth.exchangeCodeForSession(code);
     if (error) {
+      console.error('[oauth]', error.message);
       const { data } = await client.auth.getSession();
-      if (!data.session) return { error: error.message };
+      if (!data.session) return { error: 'Google sign-in did not finish. Try again.' };
     }
     return rejectOAuthLoginIfAccountWasJustCreated(client);
   }
@@ -102,7 +106,10 @@ export async function completeOAuthRedirect(): Promise<{ error: string | null }>
       access_token: accessToken,
       refresh_token: refreshToken,
     });
-    if (error) return { error: error.message };
+    if (error) {
+      console.error('[oauth]', error.message);
+      return { error: 'Google sign-in did not finish. Try again.' };
+    }
     return rejectOAuthLoginIfAccountWasJustCreated(client);
   }
 
@@ -125,7 +132,10 @@ export async function signInWithGoogle(intent: 'login' | 'signup'): Promise<{ er
   const redirectTo = `${window.location.origin}/auth/callback`;
   const { error } = await client.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo },
+    options: {
+      redirectTo,
+      queryParams: { prompt: 'select_account' },
+    },
   });
   return { error: error?.message ?? null };
 }

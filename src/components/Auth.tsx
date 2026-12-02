@@ -10,6 +10,7 @@ import { AuthFooterHint } from '@/components/auth/AuthFooterHint';
 import { MindTuneShell } from '@/components/MindTuneShell';
 import { SiteFooter } from '@/components/SiteFooter';
 import { getSupabaseClient, signInWithGoogle } from '@/lib/client/supabase';
+import { usernameIsTaken } from '@/lib/client/username';
 
 function GoogleMark() {
   return (
@@ -132,13 +133,14 @@ export function Auth({
           return;
         }
 
-        const { data: existing } = await supabase
-          .from('personal_info')
-          .select('id')
-          .ilike('username', trimmedUsername)
-          .maybeSingle();
-        if (existing) {
-          setError('That name is already taken. Try a variation or contact support.');
+        try {
+          if (await usernameIsTaken(trimmedUsername)) {
+            setError('That name is already taken. Try a variation or contact support.');
+            setLoading(false);
+            return;
+          }
+        } catch {
+          setError('Could not check that name. Try again.');
           setLoading(false);
           return;
         }

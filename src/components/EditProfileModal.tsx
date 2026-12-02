@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Check, Mail, Pencil, User, X } from 'lucide-react';
 import { getSessionUser } from '@/lib/client/authSession';
 import { getSupabaseClient } from '@/lib/client/supabase';
+import { usernameIsTaken } from '@/lib/client/username';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -59,15 +60,14 @@ function EditProfileModalPanel({
         return;
       }
 
-      const { data: existing } = await supabase
-        .from('personal_info')
-        .select('id')
-        .ilike('username', trimmedName)
-        .neq('id', user.id)
-        .maybeSingle();
-
-      if (existing) {
-        setError('That name is already taken. Please choose another.');
+      try {
+        if (await usernameIsTaken(trimmedName, user.id)) {
+          setError('That name is already taken. Please choose another.');
+          setLoading(false);
+          return;
+        }
+      } catch {
+        setError('Could not check that name. Try again.');
         setLoading(false);
         return;
       }

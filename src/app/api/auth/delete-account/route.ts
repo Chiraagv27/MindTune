@@ -45,13 +45,20 @@ export async function POST(req: NextRequest) {
       if (error) console.error('delete-account: failed to clear optimization_qa:', error);
     }
 
-    const tables = ['pp_saved_prompts', 'optimization_logs', 'personal_info'] as const;
+    const tables = ['pp_saved_prompts', 'optimization_logs'] as const;
     for (const table of tables) {
       const { error } = await admin.from(table).delete().eq('user_id', target);
-      if (error && table !== 'personal_info') {
-        console.error(`delete-account: failed to clear ${table}:`, error);
-      }
+      if (error) console.error(`delete-account: failed to clear ${table}:`, error);
     }
+
+    const { error: profileError } = await admin.from('personal_info').delete().eq('id', target);
+    if (profileError) {
+      console.error('delete-account: failed to clear personal_info:', profileError);
+      throw profileError;
+    }
+
+    await admin.from('pp_user_profiles').delete().eq('id', target);
+    await admin.from('pp_users').delete().eq('id', target);
 
     // Finally remove the auth user (triggers cascade any remaining rows).
     const { error: deleteError } = await admin.auth.admin.deleteUser(target);

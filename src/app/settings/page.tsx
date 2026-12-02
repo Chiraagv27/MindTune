@@ -10,6 +10,7 @@ import { SettingsApiKeysPanel } from '@/components/settings/SettingsApiKeysPanel
 import { SettingsUsageCharts } from '@/components/settings/SettingsUsageCharts';
 import { MindTuneShell } from '@/components/MindTuneShell';
 import { writeCachedAvatar } from '@/lib/robotAvatar';
+import { authHeaders } from '@/lib/client/authHeader';
 import { getSessionUser } from '@/lib/client/authSession';
 import { getSupabaseClient } from '@/lib/client/supabase';
 import {
@@ -44,6 +45,7 @@ export default function SettingsPage() {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletePhrase, setDeletePhrase] = useState('');
   const [profileSaveVersion, setProfileSaveVersion] = useState(0);
 
   useEffect(() => {
@@ -243,12 +245,16 @@ export default function SettingsPage() {
 
   const handleDeleteAccount = async () => {
     if (!profile) return;
+    if (deletePhrase.trim().toUpperCase() !== 'DELETE') {
+      setDeleteError('Type DELETE to confirm.');
+      return;
+    }
     setDeleteLoading(true);
     setDeleteError(null);
     try {
       const res = await fetch('/api/auth/delete-account', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ userId: profile.id }),
       });
       if (!res.ok) {
@@ -361,20 +367,35 @@ export default function SettingsPage() {
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-rose-200">Are you absolutely sure?</p>
-                      <p className="mt-1 text-xs text-rose-200/70">Everything tied to this account will be removed immediately.</p>
+                      <p className="mt-1 text-xs text-rose-200/70">
+                        Type DELETE to remove this account. Everything tied to it goes immediately.
+                      </p>
+                      <input
+                        value={deletePhrase}
+                        onChange={(event) => setDeletePhrase(event.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="DELETE"
+                        aria-label="Type DELETE to confirm"
+                        className="mt-3 w-full rounded-lg border border-rose-900/60 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600"
+                      />
                       {deleteError ? <p className="mt-2 text-xs text-rose-400">{deleteError}</p> : null}
                       <div className="mt-4 flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={() => void handleDeleteAccount()}
-                          disabled={deleteLoading}
+                          disabled={deleteLoading || deletePhrase.trim().toUpperCase() !== 'DELETE'}
                           className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                         >
                           {deleteLoading ? 'Deleting…' : 'Yes, delete everything'}
                         </button>
                         <button
                           type="button"
-                          onClick={() => setShowDeleteConfirm(false)}
+                          onClick={() => {
+                            setShowDeleteConfirm(false);
+                            setDeletePhrase('');
+                            setDeleteError(null);
+                          }}
                           disabled={deleteLoading}
                           className="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-zinc-900"
                         >

@@ -21,14 +21,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'username is required' }, { status: 400 });
     }
 
-    const { data, error } = await auth.admin
-      .from('personal_info')
-      .select('id')
-      .ilike('username', lookup)
-      .maybeSingle();
+    const { data, error } = await auth.admin.rpc('username_is_taken', {
+      p_username: lookup,
+      p_user_id: null,
+    });
     if (error) throw error;
 
-    return NextResponse.json({ found: Boolean(data) });
+    return NextResponse.json({ found: data === true });
   } catch (err) {
     console.error('resolve-login error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

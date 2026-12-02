@@ -4,7 +4,15 @@ import type { NextRequest } from 'next/server';
 import { getModeSystemPrompt } from '@/lib/prompts';
 import { splitOptimizedOutput } from '@/lib/delimiter';
 import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/providers';
-import { MAX_PROMPT_CHARS, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import {
+  consumeSharedLimit,
+  DAILY_WINDOW_MS,
+  MAX_PROMPT_CHARS,
+  OPTIMIZE_DAILY_LIMIT,
+  OPTIMIZE_USER_LIMIT,
+  OPTIMIZE_WINDOW_MS,
+  tooManyRequests,
+} from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import { wrapStreamWithError } from '@/lib/server/streamError';
 import type { Mode, OptimizeRequest, OptimizeVersion, ProviderId } from '@/lib/types';
@@ -39,8 +47,10 @@ export async function POST(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`optimize:${auth.user.id}`, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS);
-    if (!limited.ok) return tooManyRequests(limited.retryAfter);
+    const burst = await consumeSharedLimit(`optimize:${auth.user.id}`, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS);
+    if (!burst.ok) return tooManyRequests(burst.retryAfter);
+    const daily = await consumeSharedLimit(`optimize-day:${auth.user.id}`, OPTIMIZE_DAILY_LIMIT, DAILY_WINDOW_MS);
+    if (!daily.ok) return tooManyRequests(daily.retryAfter);
 
     let body: Partial<OptimizeRequest>;
     try {
