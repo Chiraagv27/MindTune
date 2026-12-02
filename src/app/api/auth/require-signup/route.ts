@@ -5,7 +5,8 @@ const NEW_ACCOUNT_WINDOW_MS = 2 * 60 * 1000;
 
 /**
  * A login attempt must not create an account. If this session belongs to a
- * user created moments ago, remove that account so they can sign up properly.
+ * user created moments ago without explicit signup intent, remove that account
+ * so they can sign up properly.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -29,13 +30,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ rejected: false });
     }
 
-    const { data: profile } = await admin
-      .from('personal_info')
-      .select('username')
-      .eq('id', data.user.id)
+    const { data: signupIntent } = await admin
+      .from('signup_intents')
+      .select('user_id')
+      .eq('user_id', data.user.id)
       .maybeSingle();
-    const username = typeof profile?.username === 'string' ? profile.username.trim() : '';
-    if (username.length >= 3) {
+
+    if (signupIntent) {
       return NextResponse.json({ rejected: false });
     }
 

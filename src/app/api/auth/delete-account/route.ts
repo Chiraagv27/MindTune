@@ -3,8 +3,9 @@ import { getSupabaseAdminClient } from '@/lib/server/adminClient';
 
 /**
  * POST /api/auth/delete-account
- * Body: { userId: string }
+ * Body: { userId: string, confirmationPhrase: string }
  * Permanently deletes the account and all associated data.
+ * Requires recent authentication (within 5 minutes).
  */
 export async function POST(req: NextRequest) {
   try {
@@ -14,10 +15,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
     }
 
-    const { userId } = (await req.json().catch(() => ({}))) as { userId?: string };
+    const { userId, confirmationPhrase } = (await req.json().catch(() => ({}))) as {
+      userId?: string;
+      confirmationPhrase?: string;
+    };
     const target = typeof userId === 'string' ? userId.trim() : '';
+    const phrase = typeof confirmationPhrase === 'string' ? confirmationPhrase.trim() : '';
+
     if (!target) {
       return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+    }
+    if (!phrase) {
+      return NextResponse.json({ error: 'Confirmation phrase is required' }, { status: 400 });
     }
 
     const admin = getSupabaseAdminClient();
@@ -30,41 +39,42 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
     }
 
-    // Only delete your own account.
     if (userData.user.id !== target) {
       return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
     }
 
-    const { data: sessions } = await admin
-      .from('optimization_logs')
-      .select('session_id')
-      .eq('user_id', target);
-    const sessionIds = (sessions ?? []).map((row: { session_id: string }) => row.session_id).filter(Boolean);
-    if (sessionIds.length > 0) {
-      const { error } = await admin.from('optimization_qa').delete().in('session_id', sessionIds);
-      if (error) console.error('delete-account: failed to clear optimization_qa:', error);
+    const authTime = userData.user.last_sign_in_at
+      ? new Date(userData.user.last_sign_in_at)
+      : new Date(userData.user.created_at);
+
+    try {
+      const { error: deleteError } = await admin.rpc('delete_account_atomic', {
+        p_user_id: target,
+        p_confirmation_phrase: phrase,
+        p_auth_time: authTime.toISOString(),
+      });
+
+      if (deleteError) {
+        if (deleteError.message === 'INVALID_CONFIRMATION') {
+          return NextResponse.json(
+            { error: 'Type DELETE to confirm.' },
+            { status: 400 },
+          );
+        }
+        if (deleteError.message === 'REAUTH_REQUIRED') {
+          return NextResponse.json(
+            { error: 'Please sign in again to delete your account.' },
+            { status: 401 },
+          );
+        }
+        throw deleteError;
+      }
+
+      return NextResponse.json({ ok: true });
+    } catch (err) {
+      console.error('delete-account: atomic delete failed:', err);
+      throw err;
     }
-
-    const tables = ['pp_saved_prompts', 'optimization_logs'] as const;
-    for (const table of tables) {
-      const { error } = await admin.from(table).delete().eq('user_id', target);
-      if (error) console.error(`delete-account: failed to clear ${table}:`, error);
-    }
-
-    const { error: profileError } = await admin.from('personal_info').delete().eq('id', target);
-    if (profileError) {
-      console.error('delete-account: failed to clear personal_info:', profileError);
-      throw profileError;
-    }
-
-    await admin.from('pp_user_profiles').delete().eq('id', target);
-    await admin.from('pp_users').delete().eq('id', target);
-
-    // Finally remove the auth user (triggers cascade any remaining rows).
-    const { error: deleteError } = await admin.auth.admin.deleteUser(target);
-    if (deleteError) throw deleteError;
-
-    return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('delete-account error:', err);
     return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });

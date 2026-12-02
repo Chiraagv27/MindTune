@@ -37,6 +37,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
+    void admin.rpc('mark_signup_completed', { p_user_id: userData.user.id });
+
     return NextResponse.json({
       username: nextUsername,
       email: userData.user.email ?? '',

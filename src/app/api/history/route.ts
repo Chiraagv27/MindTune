@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 
 /** GET /api/history: recent optimizations for the signed-in user only. */
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`history:${auth.user.id}:${clientIp(req)}`, 60, 10 * 60 * 1000);
+    const limited = await consumeSharedLimit(`history:${auth.user.id}`, 60, 10 * 60 * 1000);
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { data, error } = await auth.admin

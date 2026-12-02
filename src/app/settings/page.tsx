@@ -255,7 +255,7 @@ export default function SettingsPage() {
       const res = await fetch('/api/auth/delete-account', {
         method: 'POST',
         headers: await authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ userId: profile.id }),
+        body: JSON.stringify({ userId: profile.id, confirmationPhrase: deletePhrase }),
       });
       if (!res.ok) {
         const data = (await res.json()) as { error?: string };
