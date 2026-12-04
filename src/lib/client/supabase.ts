@@ -71,6 +71,7 @@ function createPkceClient(): SupabaseClient | null {
       autoRefreshToken: true,
       detectSessionInUrl: false,
       flowType: 'pkce',
+      storageKey: 'sb-pkce-auth-token',
     },
   });
 }
@@ -144,6 +145,19 @@ export async function signInWithGoogle(intent: 'login' | 'signup'): Promise<{ er
 async function rejectOAuthLoginIfAccountWasJustCreated(client: SupabaseClient): Promise<{ error: string | null }> {
   const intent = window.sessionStorage.getItem('mindtune_auth_intent');
   window.sessionStorage.removeItem('mindtune_auth_intent');
+  
+  if (intent === 'signup') {
+    const { data: sessionData } = await client.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (token) {
+      await fetch('/api/auth/record-signup-intent', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+    return { error: null };
+  }
+  
   if (intent !== 'login') return { error: null };
 
   const { data: sessionData } = await client.auth.getSession();

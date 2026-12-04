@@ -43,9 +43,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
     }
 
-    const authTime = userData.user.last_sign_in_at
-      ? new Date(userData.user.last_sign_in_at)
-      : new Date(userData.user.created_at);
+    // Use the token's issued-at time for recent auth check (more reliable than last_sign_in_at)
+    // JWT iat is in seconds since epoch
+    const userWithIat = userData.user as unknown as { iat?: number; aud?: string };
+    const tokenIat = userWithIat.aud === 'authenticated' && userWithIat.iat
+      ? userWithIat.iat
+      : null;
+    const authTime = tokenIat 
+      ? new Date(tokenIat * 1000)
+      : userData.user.last_sign_in_at
+        ? new Date(userData.user.last_sign_in_at)
+        : new Date(userData.user.created_at);
 
     try {
       const { error: deleteError } = await admin.rpc('delete_account_atomic', {

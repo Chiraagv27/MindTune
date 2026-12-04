@@ -113,21 +113,18 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
   useEffect(() => {
 
-    if (!isOpen) {
-
-      setFilter('');
-
+    if (!isOpen || !userId) {
       return;
 
     }
 
-    if (!userId) return;
+    const timer = setTimeout(() => {
+      setFilter('');
+      setIsLoading(true);
+      setLoadError(null);
+    }, 0);
 
-
-
-    setIsLoading(true);
-
-    setLoadError(null);
+    const cleanup = () => clearTimeout(timer);
 
     void fetchOptimizationHistory(userId)
 
@@ -164,6 +161,8 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
 
     void listPromptCollections(userId).then(setCollections);
+    
+    return cleanup;
 
   }, [isOpen, userId]);
 
@@ -181,7 +180,7 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
         item.original_prompt.toLowerCase().includes(q) ||
 
-        item.optimized_prompt.toLowerCase().includes(q) ||
+        (item.optimized_prompt && item.optimized_prompt.toLowerCase().includes(q)) ||
 
         modeDisplayLabel(item.mode).toLowerCase().includes(q),
 

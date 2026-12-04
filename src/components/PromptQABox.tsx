@@ -13,19 +13,29 @@ interface PromptQABoxProps {
   explanation: string;
   provider: ProviderId;
   apiKey: string;
+  model: string;
   initialMessages?: QAMessage[];
   sessionId: string;
 }
 
-export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, initialMessages = [], sessionId }: PromptQABoxProps) {
+export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, model, initialMessages = [], sessionId }: PromptQABoxProps) {
   const [messages, setMessages] = useState<QAMessage[]>(initialMessages);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [currentSessionId, setCurrentSessionId] = useState(sessionId);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    setMessages(initialMessages);
-  }, [initialMessages]);
+    if (sessionId !== currentSessionId) {
+      const timer = setTimeout(() => {
+        setMessages(initialMessages);
+        setInput('');
+        setIsLoading(false);
+        setCurrentSessionId(sessionId);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [initialMessages, sessionId, currentSessionId]);
 
   useEffect(() => {
     if (textareaRef.current) {
@@ -53,21 +63,25 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, in
           question: userMessage,
           provider,
           apiKey,
+          model,
           session_id: sessionId,
         }),
       });
 
       if (!res.ok) {
-        throw new Error('Failed to get answer');
+        const errorData = await res.json().catch(() => ({ error: 'Failed to get answer' }));
+        const errorMessage = errorData.error || 'Failed to get answer';
+        throw new Error(errorMessage);
       }
 
       const data = await res.json();
       setMessages((prev) => [...prev, { role: 'assistant', content: data.answer }]);
     } catch (err) {
       console.error(err);
+      const errorMessage = err instanceof Error ? err.message : 'Sorry, I could not answer that question. Please try again.';
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: 'Sorry, I could not answer that question. Please try again.' },
+        { role: 'assistant', content: errorMessage },
       ]);
     } finally {
       setIsLoading(false);

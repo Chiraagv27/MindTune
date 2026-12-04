@@ -54,7 +54,7 @@ export async function consumeSharedLimit(
   const row = data as { allowed?: boolean; retry_after?: number };
   
   if (Math.random() < 0.01) {
-    void admin.rpc('cleanup_old_rate_buckets', { p_max_age_seconds: 86400 });
+    void Promise.resolve(admin.rpc('cleanup_old_rate_buckets', { p_max_age_seconds: 86400 })).catch(() => {});
   }
 
   if (row.allowed) return { ok: true };

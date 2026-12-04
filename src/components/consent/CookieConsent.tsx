@@ -11,7 +11,10 @@ export function CookieConsent() {
   const [analytics, setAnalytics] = useState(false);
 
   useEffect(() => {
-    if (!readCookieConsent()) setVisible(true);
+    const timer = setTimeout(() => {
+      if (!readCookieConsent()) setVisible(true);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   if (!visible) return null;

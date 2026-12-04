@@ -13,7 +13,6 @@ import {
   QA_DAILY_TOKEN_BUDGET,
   QA_USER_LIMIT,
   QA_WINDOW_MS,
-  tooManyRequests,
 } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import type { ProviderId } from '@/lib/types';
@@ -32,10 +31,7 @@ export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if ('error' in auth) return auth.error;
 
-  const burst = await consumeSharedLimit(`qa:${auth.user.id}`, QA_USER_LIMIT, QA_WINDOW_MS);
-  if (!burst.ok) return tooManyRequests(burst.retryAfter);
-  const daily = await consumeSharedLimit(`qa-day:${auth.user.id}`, QA_DAILY_LIMIT, DAILY_WINDOW_MS);
-  if (!daily.ok) return tooManyRequests(daily.retryAfter);
+  // Rate limit checks moved to after validation
 
   try {
     let body: {
@@ -44,6 +40,7 @@ export async function POST(req: NextRequest) {
       question?: unknown;
       provider?: unknown;
       apiKey?: unknown;
+      model?: unknown;
       session_id?: unknown;
     };
     try {
@@ -58,6 +55,7 @@ export async function POST(req: NextRequest) {
     const session_id = typeof body.session_id === 'string' ? body.session_id.trim() : '';
     const provider = isProvider(body.provider) ? body.provider : null;
     const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : undefined;
+    const modelOverride = typeof body.model === 'string' ? body.model.trim() : undefined;
 
     if (!optimizedPrompt || !question || !session_id || !provider) {
       return Response.json({ error: 'prompt, question, session_id, and provider are required' }, { status: 400 });
@@ -68,6 +66,22 @@ export async function POST(req: NextRequest) {
       explanation.length > MAX_PROMPT_CHARS
     ) {
       return Response.json({ error: 'That question is too long.' }, { status: 400 });
+    }
+
+    // Check rate limits AFTER validation but BEFORE consuming quota
+    const burst = await consumeSharedLimit(`qa:${auth.user.id}`, QA_USER_LIMIT, QA_WINDOW_MS);
+    if (!burst.ok) {
+      return Response.json(
+        { error: `Too many questions. Please wait ${burst.retryAfter} seconds and try again.` },
+        { status: 429, headers: { 'Retry-After': String(burst.retryAfter) } },
+      );
+    }
+    const daily = await consumeSharedLimit(`qa-day:${auth.user.id}`, QA_DAILY_LIMIT, DAILY_WINDOW_MS);
+    if (!daily.ok) {
+      return Response.json(
+        { error: `Daily question limit reached. Try again in ${Math.ceil(daily.retryAfter / 3600)} hours.` },
+        { status: 429, headers: { 'Retry-After': String(daily.retryAfter) } },
+      );
     }
 
     const estimatedTokens = estimateQaTokens(optimizedPrompt.length, question.length);
@@ -105,18 +119,9 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Session not found' }, { status: 404 });
     }
 
-    const { error: insUserErr } = await auth.admin.from('optimization_qa').insert({
-      session_id,
-      role: 'user',
-      content: question,
-    });
-    if (insUserErr) {
-      console.error('[api/qa] insert user', insUserErr);
-      return Response.json({ error: 'Could not answer that question.' }, { status: 500 });
-    }
-
-    const modelIds = resolveModelList({ provider, model: '', apiKey });
-    const modelId = modelIds[0];
+    const modelIds = resolveModelList({ provider, model: modelOverride ?? '', apiKey });
+    const requested = modelOverride?.trim();
+    const modelId = (requested && modelIds.includes(requested)) ? requested : modelIds[0];
     if (!modelId) {
       return Response.json({ error: 'No model available for provider' }, { status: 400 });
     }
@@ -138,6 +143,16 @@ Do not invent API keys or instructions that were not present in the optimized pr
     });
 
     const answer = text.trim() || 'Sorry, no answer was generated.';
+
+    // Only save to database after successful generation
+    const { error: insUserErr } = await auth.admin.from('optimization_qa').insert({
+      session_id,
+      role: 'user',
+      content: question,
+    });
+    if (insUserErr) {
+      console.error('[api/qa] insert user', insUserErr);
+    }
 
     const { error: insAsstErr } = await auth.admin.from('optimization_qa').insert({
       session_id,

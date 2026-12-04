@@ -22,6 +22,7 @@ interface PromptPerfectOutputsProps {
   isLoading: boolean;
   provider: ProviderId;
   apiKey: string;
+  model?: string;
   originalText: string;
   userId: string;
   usedProvider?: ProviderId | string;
@@ -87,6 +88,7 @@ function PromptPerfectOutputsInner(props: PromptPerfectOutputsProps) {
             explanation={props.explanation}
             provider={props.provider}
             apiKey={props.apiKey}
+            model={props.model ?? ''}
             initialMessages={props.initialQAMessages}
             sessionId={props.sessionId}
           />

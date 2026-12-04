@@ -25,7 +25,8 @@ export function ProfileMenu({ userId, userEmail, username, avatarUrl }: ProfileM
   const greetingName = profileGreetingName(username, userEmail);
 
   useEffect(() => {
-    setMounted(true);
+    const timer = setTimeout(() => setMounted(true), 0);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
