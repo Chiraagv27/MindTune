@@ -1,5 +1,5 @@
 -- Comprehensive security and bug fixes migration
--- Date: 2024-12-04
+-- Date: 2026-12-04
 -- 
 -- This migration addresses:
 -- 1. Restrict username_is_taken to authenticated users only
@@ -36,16 +36,23 @@ with check (
 );
 
 -- Alternative: use a trigger to prevent email changes
+-- Note: We use auth.uid() to verify the update is from a system function (returns NULL for service_role context)
+-- Direct user updates via RLS have auth.uid() = user's ID, so we can distinguish them
 create or replace function public.prevent_personal_info_email_update()
 returns trigger
 language plpgsql
-security definer
-set search_path = public
+set search_path = public, auth
 as $$
 begin
-  -- Email can only be updated by service_role (via sync functions)
-  if OLD.email is distinct from NEW.email and current_setting('role') != 'service_role' then
-    raise exception 'Email cannot be updated directly. Contact support.';
+  -- Email can only be updated by system sync functions (which don't go through RLS)
+  -- When called via RLS (user update), auth.uid() equals the row's id
+  -- When called by service_role via sync functions, we allow it
+  if OLD.email is distinct from NEW.email then
+    -- This trigger runs even for service_role, but we allow service_role updates
+    -- by checking if the current context is a user trying to update their own row
+    if auth.uid() is not null and auth.uid() = NEW.id then
+      raise exception 'Email cannot be updated directly. Email is synced from your account settings.';
+    end if;
   end if;
   return NEW;
 end;
