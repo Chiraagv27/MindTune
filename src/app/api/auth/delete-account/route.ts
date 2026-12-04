@@ -43,17 +43,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
     }
 
-    // Use the token's issued-at time for recent auth check (more reliable than last_sign_in_at)
-    // JWT iat is in seconds since epoch
-    const userWithIat = userData.user as unknown as { iat?: number; aud?: string };
-    const tokenIat = userWithIat.aud === 'authenticated' && userWithIat.iat
-      ? userWithIat.iat
-      : null;
-    const authTime = tokenIat 
-      ? new Date(tokenIat * 1000)
-      : userData.user.last_sign_in_at
+    // Extract the most recent authentication time from the JWT's amr (authentication method reference) claim.
+    // The amr array contains entries like { method: 'oauth', timestamp: 1234567890 } showing when the user
+    // actually authenticated (not just refreshed their token).
+    let authTime: Date | null = null;
+    
+    try {
+      // Decode the JWT to get claims (server-side, so we trust getUser() verified it)
+      const tokenParts = token.split('.');
+      if (tokenParts.length === 3) {
+        const payload = JSON.parse(Buffer.from(tokenParts[1], 'base64').toString());
+        const amr = payload.amr as Array<{ method: string; timestamp: number }> | undefined;
+        
+        if (amr && Array.isArray(amr) && amr.length > 0) {
+          // Find the most recent authentication timestamp
+          const mostRecentAuth = Math.max(...amr.map(entry => entry.timestamp || 0));
+          if (mostRecentAuth > 0) {
+            authTime = new Date(mostRecentAuth * 1000);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[delete-account] Failed to parse JWT amr:', err);
+    }
+
+    // Fall back to last_sign_in_at if amr parsing failed
+    if (!authTime) {
+      authTime = userData.user.last_sign_in_at
         ? new Date(userData.user.last_sign_in_at)
         : new Date(userData.user.created_at);
+    }
 
     try {
       const { error: deleteError } = await admin.rpc('delete_account_atomic', {

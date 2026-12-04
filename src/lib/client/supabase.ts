@@ -25,6 +25,7 @@ export function getSupabaseClient(): SupabaseClient | null {
     return null;
   }
 
+  // Single client with PKCE flow for OAuth security.
   // Navigator LockManager can time out when many components call auth at once (or a stale tab holds the lock).
   // processLock serializes auth work in this tab without cross-tab locks.
   cached = createClient(url, anonKey, {
@@ -32,6 +33,7 @@ export function getSupabaseClient(): SupabaseClient | null {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
+      flowType: 'pkce',
       lock: processLock,
     },
     global: {
@@ -59,28 +61,15 @@ function authParam(name: string): string | null {
   return search.get(name) || hash.get(name);
 }
 
-/** Browser client for the Google redirect. PKCE stores the code verifier here and exchanges it on return. */
-function createPkceClient(): SupabaseClient | null {
-  const url = publicSupabaseUrl();
-  const anonKey = publicSupabaseAnonKey();
-  if (!url || !anonKey) return null;
-
-  return createClient(url, anonKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-      flowType: 'pkce',
-      storageKey: 'sb-pkce-auth-token',
-    },
-  });
-}
-
-/** Finish a Google (or other) OAuth redirect. The PKCE verifier lives in browser storage, so this must run on the client. */
+/** 
+ * Finish a Google (or other) OAuth redirect. 
+ * Uses the main client which has PKCE enabled and detectSessionInUrl=true,
+ * so the code exchange happens automatically when the client initializes.
+ */
 export async function completeOAuthRedirect(): Promise<{ error: string | null }> {
   if (typeof window === 'undefined') return { error: 'OAuth can only be completed in the browser' };
 
-  const client = createPkceClient();
+  const client = getSupabaseClient();
   if (!client) return { error: 'Supabase credentials missing' };
 
   const oauthError = authParam('error_description') || authParam('error');
@@ -89,33 +78,12 @@ export async function completeOAuthRedirect(): Promise<{ error: string | null }>
     return { error: 'Google sign-in did not finish. Try again.' };
   }
 
-  const code = authParam('code');
-  if (code) {
-    const { error } = await client.auth.exchangeCodeForSession(code);
-    if (error) {
-      console.error('[oauth]', error.message);
-      const { data } = await client.auth.getSession();
-      if (!data.session) return { error: 'Google sign-in did not finish. Try again.' };
-    }
-    return rejectOAuthLoginIfAccountWasJustCreated(client);
-  }
-
-  const accessToken = authParam('access_token');
-  const refreshToken = authParam('refresh_token');
-  if (accessToken && refreshToken) {
-    const { error } = await client.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-    });
-    if (error) {
-      console.error('[oauth]', error.message);
-      return { error: 'Google sign-in did not finish. Try again.' };
-    }
-    return rejectOAuthLoginIfAccountWasJustCreated(client);
-  }
-
+  // The main client with detectSessionInUrl=true automatically handles the code exchange.
+  // We just need to verify a session exists.
   const { data } = await client.auth.getSession();
-  if (!data.session) return { error: 'Missing sign-in code. Try Continue with Google again.' };
+  if (!data.session) {
+    return { error: 'Google sign-in did not finish. Try again.' };
+  }
 
   return rejectOAuthLoginIfAccountWasJustCreated(client);
 }
@@ -125,7 +93,7 @@ export async function completeOAuthRedirect(): Promise<{ error: string | null }>
  * Use a Supabase Auth custom domain plus Google OAuth branding "MindTune" (see README section 5).
  */
 export async function signInWithGoogle(intent: 'login' | 'signup'): Promise<{ error: string | null }> {
-  const client = createPkceClient();
+  const client = getSupabaseClient();
   if (!client) return { error: 'Supabase client not initialized' };
   if (typeof window === 'undefined') return { error: 'Google sign-in must run in the browser' };
 

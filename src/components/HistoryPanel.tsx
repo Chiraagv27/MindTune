@@ -118,13 +118,11 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
     }
 
-    const timer = setTimeout(() => {
-      setFilter('');
-      setIsLoading(true);
-      setLoadError(null);
-    }, 0);
+    // These setState calls are intentional - they synchronize component state with the external isOpen/userId state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsLoading(true);
 
-    const cleanup = () => clearTimeout(timer);
+    setLoadError(null);
 
     void fetchOptimizationHistory(userId)
 
@@ -161,9 +159,6 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
 
     void listPromptCollections(userId).then(setCollections);
-    
-    return cleanup;
-
   }, [isOpen, userId]);
 
 

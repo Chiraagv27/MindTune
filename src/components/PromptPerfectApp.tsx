@@ -19,7 +19,6 @@ import { useApiConfig } from '@/hooks/useApiConfig';
 import { useLocalStorageState } from '@/hooks/useLocalStorageState';
 import { useOptimizePrompt } from '@/hooks/useOptimizePrompt';
 import { clearLocalAuthSession, getClientSession, isAuthNetworkError } from '@/lib/client/authSession';
-import { authHeaders } from '@/lib/client/authHeader';
 import { getSupabaseClient } from '@/lib/client/supabase';
 import { useAuthUserEmail } from '@/hooks/useAuthUserEmail';
 import { normalizeAppMode } from '@/lib/modeStyles';
@@ -46,7 +45,6 @@ const LandingPage = dynamic(
 type ModeWorkspaceSnapshot = {
   promptLoad: PromptLoadRequest | null;
   tunedOriginal: string;
-  initialQAMessages: { role: 'user' | 'assistant'; content: string }[];
   hideEmptyResultShell: boolean;
   provider: ProviderId;
   optimizedText: string;
@@ -161,7 +159,6 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
     return () => window.removeEventListener('pp-avatar-updated', onAvatarUpdated);
   }, [userId]);
 
-  const [initialQAMessages, setInitialQAMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
 
   const { hasServerKey } = useApiConfig();
   
@@ -201,7 +198,6 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
     (prompt: string) => {
       setHideEmptyResultShell(false);
       setTunedOriginal(prompt);
-      setInitialQAMessages([]);
       reset();
       optimize({
         prompt,
@@ -229,7 +225,6 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
     (options?: { hideEmptyShell?: boolean }) => {
       setPromptLoad({ text: '', key: Date.now() });
       setTunedOriginal('');
-      setInitialQAMessages([]);
       reset();
       if (options?.hideEmptyShell !== undefined) {
         setHideEmptyResultShell(options.hideEmptyShell);
@@ -246,7 +241,6 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
     return {
       promptLoad,
       tunedOriginal,
-      initialQAMessages,
       hideEmptyResultShell,
       provider,
       optimizedText,
@@ -257,11 +251,10 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
       usedModel: usedModel ?? '',
     };
   }, [
-    promptLoad,
-    tunedOriginal,
-    initialQAMessages,
-    hideEmptyResultShell,
-    provider,
+      promptLoad,
+      tunedOriginal,
+      hideEmptyResultShell,
+      provider,
     optimizedText,
     explanation,
     changes,
@@ -276,7 +269,6 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
       setProvider(snapshot.provider);
       setPromptLoad(snapshot.promptLoad ?? { text: '', key: Date.now() });
       setTunedOriginal(snapshot.tunedOriginal);
-      setInitialQAMessages(snapshot.initialQAMessages);
       if (snapshot.optimizedText.trim() || snapshot.sessionId.trim()) {
         loadSession({
           optimizedText: snapshot.optimizedText,
@@ -313,7 +305,6 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
           setHideEmptyResultShell(false);
           setPromptLoad({ text: carriedPrompt, key: Date.now() });
           setTunedOriginal('');
-          setInitialQAMessages([]);
           reset();
         } else {
           resetWorkspaceForNewRun({ hideEmptyShell: false });
@@ -342,20 +333,6 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
         model: item.model || '',
       });
 
-      try {
-        const res = await fetch(`/api/qa-history?session_id=${encodeURIComponent(item.session_id)}`, {
-          headers: await authHeaders(),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setInitialQAMessages(data.messages || []);
-        } else {
-          setInitialQAMessages([]);
-        }
-      } catch (e) {
-        console.error('Failed to fetch QA history', e);
-        setInitialQAMessages([]);
-      }
     },
     [clearModeWorkspaces, loadSession],
   );
@@ -481,7 +458,6 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
           onTune={runTune}
           onReset={() => {
             setHideEmptyResultShell(false);
-            setInitialQAMessages([]);
             setTunedOriginal('');
             reset();
           }}
@@ -501,7 +477,6 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
             originalText={tunedOriginal}
             userId={userId}
             usedProvider={usedProvider}
-            initialQAMessages={initialQAMessages}
             hideEmptyShell={hideEmptyResultShell}
           />
         </div>

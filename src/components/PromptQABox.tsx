@@ -14,28 +14,34 @@ interface PromptQABoxProps {
   provider: ProviderId;
   apiKey: string;
   model: string;
-  initialMessages?: QAMessage[];
   sessionId: string;
 }
 
-export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, model, initialMessages = [], sessionId }: PromptQABoxProps) {
-  const [messages, setMessages] = useState<QAMessage[]>(initialMessages);
+export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, model, sessionId }: PromptQABoxProps) {
+  // Component is keyed by sessionId in parent, so it fully remounts on session change.
+  // No need for effects to reset state - React handles it via unmount/remount.
+  const [messages, setMessages] = useState<QAMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [currentSessionId, setCurrentSessionId] = useState(sessionId);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
+  
+  // Load existing Q&A for this session on mount
   useEffect(() => {
-    if (sessionId !== currentSessionId) {
-      const timer = setTimeout(() => {
-        setMessages(initialMessages);
-        setInput('');
-        setIsLoading(false);
-        setCurrentSessionId(sessionId);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [initialMessages, sessionId, currentSessionId]);
+    const loadQA = async () => {
+      try {
+        const res = await fetch(`/api/qa-history?session_id=${sessionId}`);
+        if (res.ok) {
+          const data = await res.json() as { messages: QAMessage[] };
+          if (data.messages && Array.isArray(data.messages)) {
+            setMessages(data.messages);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load Q&A history:', err);
+      }
+    };
+    void loadQA();
+  }, [sessionId]);
 
   useEffect(() => {
     if (textareaRef.current) {

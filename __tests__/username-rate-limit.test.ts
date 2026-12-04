@@ -1,22 +1,15 @@
+import { describe, it, expect } from 'vitest';
+
 /**
  * Test: Username check rate limiting (Bug #14)
  * 
  * This test verifies that the username availability check is properly
  * rate-limited to prevent enumeration attacks while still allowing
  * legitimate signup flows to work.
- * 
- * To run manually:
- * 1. Open signup page (not signed in)
- * 2. Enter a username and check availability - should work
- * 3. Try to check 11+ usernames within 1 minute from same IP
- * 4. Verify rate limit kicks in with 429 response
- * 5. Wait 1 minute, verify check works again
- * 
- * API endpoint: POST /api/auth/check-username
- * Rate limit: 10 requests per minute per IP
  */
 
-export function testUsernameRateLimitConcept() {
+describe('Username Rate Limit', () => {
+  it('should allow up to 10 requests then rate limit', () => {
   // This demonstrates the rate limit logic
   
   interface RateLimitBucket {
@@ -49,43 +42,25 @@ export function testUsernameRateLimitConcept() {
     return { ok: true, retryAfter: 0 };
   }
 
-  const buckets = new Map<string, RateLimitBucket>();
-  const userIp = '192.168.1.1';
-  const limit = 10;
-  const windowMs = 60 * 1000; // 1 minute
+    const buckets = new Map<string, RateLimitBucket>();
+    const userIp = '192.168.1.1';
+    const limit = 10;
+    const windowMs = 60 * 1000; // 1 minute
 
-  console.log('Testing username check rate limit (10 per minute per IP):');
-
-  // First 10 requests should succeed
-  for (let i = 1; i <= 10; i++) {
-    const result = simulateRateLimit(`username-check:${userIp}`, limit, windowMs, buckets);
-    if (!result.ok) {
-      throw new Error(`Request ${i} should have succeeded`);
+    // First 10 requests should succeed
+    for (let i = 1; i <= 10; i++) {
+      const result = simulateRateLimit(`username-check:${userIp}`, limit, windowMs, buckets);
+      expect(result.ok).toBe(true);
     }
-    console.log(`  Request ${i}: ✓ allowed`);
-  }
 
-  // 11th request should be rate limited
-  const result11 = simulateRateLimit(`username-check:${userIp}`, limit, windowMs, buckets);
-  if (result11.ok) {
-    throw new Error('Request 11 should have been rate limited');
-  }
-  console.log(`  Request 11: ✓ blocked (rate limit: retry after ${result11.retryAfter}s)`);
+    // 11th request should be rate limited
+    const result11 = simulateRateLimit(`username-check:${userIp}`, limit, windowMs, buckets);
+    expect(result11.ok).toBe(false);
+    expect(result11.retryAfter).toBeGreaterThan(0);
 
-  // Different IP should still work
-  const differentIp = '192.168.1.2';
-  const resultDifferentIp = simulateRateLimit(`username-check:${differentIp}`, limit, windowMs, buckets);
-  if (!resultDifferentIp.ok) {
-    throw new Error('Request from different IP should have succeeded');
-  }
-  console.log(`  Request from different IP: ✓ allowed`);
-
-  console.log('✓ Username rate limit test passed');
-  console.log('  - Legitimate users can check usernames during signup');
-  console.log('  - Attackers are rate-limited to prevent enumeration');
-  console.log('  - Rate limit is per-IP, not global');
-}
-
-if (require.main === module) {
-  testUsernameRateLimitConcept();
-}
+    // Different IP should still work
+    const differentIp = '192.168.1.2';
+    const resultDifferentIp = simulateRateLimit(`username-check:${differentIp}`, limit, windowMs, buckets);
+    expect(resultDifferentIp.ok).toBe(true);
+  });
+});
