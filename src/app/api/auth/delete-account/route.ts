@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
     // Extract the most recent authentication time from the JWT's amr (authentication method reference) claim.
     // The amr array contains entries like { method: 'oauth', timestamp: 1234567890 } showing when the user
     // actually authenticated (not just refreshed their token).
+    // Note: amr is an OPTIONAL claim in Supabase JWTs and may be absent.
     let authTime: Date | null = null;
     
     try {
@@ -67,11 +68,17 @@ export async function POST(req: NextRequest) {
       console.error('[delete-account] Failed to parse JWT amr:', err);
     }
 
-    // Fall back to last_sign_in_at if amr parsing failed
+    // If amr is missing or empty, we cannot verify recent authentication.
+    // Require the user to sign in again rather than falling back to last_sign_in_at
+    // (which would reintroduce the original bug of blocking long-lived sessions).
     if (!authTime) {
-      authTime = userData.user.last_sign_in_at
-        ? new Date(userData.user.last_sign_in_at)
-        : new Date(userData.user.created_at);
+      return NextResponse.json(
+        { 
+          error: 'Please sign in again to delete your account.',
+          details: 'Recent authentication could not be verified. Please sign out and sign in again.'
+        },
+        { status: 401 }
+      );
     }
 
     try {

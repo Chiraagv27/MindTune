@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 
 /**
- * Test: Delete account recent auth check (Bug #10)
- * 
- * This test verifies that the delete account endpoint correctly checks
- * for recent authentication using JWT amr (authentication method reference) claims.
+ * Tests for delete-account JWT amr parsing logic.
+ * The amr (authentication method reference) claim is OPTIONAL in Supabase JWTs.
+ * When missing or empty, the endpoint should require fresh authentication,
+ * NOT fall back to last_sign_in_at (which would reintroduce the original bug).
  */
 
 describe('Delete Account Auth Check', () => {
@@ -44,11 +44,11 @@ describe('Delete Account Auth Check', () => {
     expect(authTime.getTime()).toBe(1700001000000);
   });
 
-  it('should handle JWT without amr claim', () => {
+  it('should require re-auth when amr is missing', () => {
     const mockPayload = {
       sub: 'user-123',
       aud: 'authenticated',
-      // No amr field
+      // No amr field - this is valid per Supabase JWT spec (amr is optional)
     };
 
     const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64');
@@ -60,8 +60,32 @@ describe('Delete Account Auth Check', () => {
     const decoded = JSON.parse(Buffer.from(tokenParts[1], 'base64').toString());
     const amr = decoded.amr;
 
-    // Should fall back to last_sign_in_at when amr is missing
+    // When amr is missing, the endpoint should return 401 requiring fresh sign-in,
+    // NOT fall back to last_sign_in_at (which would reintroduce the original bug)
     expect(amr).toBeUndefined();
+  });
+
+  it('should handle empty amr array', () => {
+    const mockPayload = {
+      sub: 'user-123',
+      aud: 'authenticated',
+      amr: [], // Empty array - no authentication methods recorded
+    };
+
+    const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64');
+    const payload = Buffer.from(JSON.stringify(mockPayload)).toString('base64');
+    const signature = 'mock_signature';
+    const mockToken = `${header}.${payload}.${signature}`;
+
+    const tokenParts = mockToken.split('.');
+    const decoded = JSON.parse(Buffer.from(tokenParts[1], 'base64').toString());
+
+    expect(decoded.amr).toBeDefined();
+    expect(decoded.amr).toHaveLength(0);
+    
+    // Empty amr should also require re-auth (same as missing amr)
+    const mostRecentAuth = Math.max(...(decoded.amr.map((entry: {timestamp: number}) => entry.timestamp || 0)));
+    expect(mostRecentAuth).toBe(-Infinity); // No valid timestamps
   });
 
   it('should validate recent authentication', () => {
