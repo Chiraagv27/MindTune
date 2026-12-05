@@ -31,13 +31,16 @@ export async function POST(req: NextRequest) {
       p_username: nextUsername,
     });
     if (error) {
+      console.error('[sync-account] RPC error:', error);
       const message = error.message.includes('already taken')
         ? 'That username is already taken. Please choose another.'
-        : error.message;
+        : error.message.includes('Username must')
+        ? 'Username must be at least 3 characters.'
+        : 'Could not update your account. Please try again.';
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
-    void admin.rpc('mark_signup_completed', { p_user_id: userData.user.id });
+    await admin.rpc('mark_signup_completed', { p_user_id: userData.user.id });
 
     return NextResponse.json({
       username: nextUsername,

@@ -113,18 +113,13 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
   useEffect(() => {
 
-    if (!isOpen) {
-
-      setFilter('');
-
+    if (!isOpen || !userId) {
       return;
 
     }
 
-    if (!userId) return;
-
-
-
+    // These setState calls are intentional - they synchronize component state with the external isOpen/userId state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoading(true);
 
     setLoadError(null);
@@ -164,7 +159,6 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
 
     void listPromptCollections(userId).then(setCollections);
-
   }, [isOpen, userId]);
 
 
@@ -181,7 +175,7 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
         item.original_prompt.toLowerCase().includes(q) ||
 
-        item.optimized_prompt.toLowerCase().includes(q) ||
+        (item.optimized_prompt && item.optimized_prompt.toLowerCase().includes(q)) ||
 
         modeDisplayLabel(item.mode).toLowerCase().includes(q),
 

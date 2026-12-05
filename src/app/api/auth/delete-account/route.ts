@@ -43,9 +43,43 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
     }
 
-    const authTime = userData.user.last_sign_in_at
-      ? new Date(userData.user.last_sign_in_at)
-      : new Date(userData.user.created_at);
+    // Extract the most recent authentication time from the JWT's amr (authentication method reference) claim.
+    // The amr array contains entries like { method: 'oauth', timestamp: 1234567890 } showing when the user
+    // actually authenticated (not just refreshed their token).
+    // Note: amr is an OPTIONAL claim in Supabase JWTs and may be absent.
+    let authTime: Date | null = null;
+    
+    try {
+      // Decode the JWT to get claims (server-side, so we trust getUser() verified it)
+      const tokenParts = token.split('.');
+      if (tokenParts.length === 3) {
+        const payload = JSON.parse(Buffer.from(tokenParts[1], 'base64').toString());
+        const amr = payload.amr as Array<{ method: string; timestamp: number }> | undefined;
+        
+        if (amr && Array.isArray(amr) && amr.length > 0) {
+          // Find the most recent authentication timestamp
+          const mostRecentAuth = Math.max(...amr.map(entry => entry.timestamp || 0));
+          if (mostRecentAuth > 0) {
+            authTime = new Date(mostRecentAuth * 1000);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[delete-account] Failed to parse JWT amr:', err);
+    }
+
+    // If amr is missing or empty, we cannot verify recent authentication.
+    // Require the user to sign in again rather than falling back to last_sign_in_at
+    // (which would reintroduce the original bug of blocking long-lived sessions).
+    if (!authTime) {
+      return NextResponse.json(
+        { 
+          error: 'Please sign in again to delete your account.',
+          details: 'Recent authentication could not be verified. Please sign out and sign in again.'
+        },
+        { status: 401 }
+      );
+    }
 
     try {
       const { error: deleteError } = await admin.rpc('delete_account_atomic', {

@@ -22,10 +22,10 @@ interface PromptPerfectOutputsProps {
   isLoading: boolean;
   provider: ProviderId;
   apiKey: string;
+  model?: string;
   originalText: string;
   userId: string;
   usedProvider?: ProviderId | string;
-  initialQAMessages?: { role: 'user' | 'assistant'; content: string }[];
   /** Reserved: when true, hide empty placeholder cards (unused for Recent +). */
   hideEmptyShell?: boolean;
 }
@@ -87,7 +87,7 @@ function PromptPerfectOutputsInner(props: PromptPerfectOutputsProps) {
             explanation={props.explanation}
             provider={props.provider}
             apiKey={props.apiKey}
-            initialMessages={props.initialQAMessages}
+            model={props.model ?? ''}
             sessionId={props.sessionId}
           />
           <div className="optimizer-results-actions flex flex-wrap items-center gap-2">

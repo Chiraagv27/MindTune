@@ -1,14 +1,21 @@
-import { getSupabaseClient } from '@/lib/client/supabase';
-
-/** True when another account already uses this name, ignoring letter case. */
+/** 
+ * True when another account already uses this name, ignoring letter case.
+ * Uses rate-limited server endpoint to prevent enumeration.
+ */
 export async function usernameIsTaken(username: string, exceptUserId?: string): Promise<boolean> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error('Supabase client not initialized');
-
-  const { data, error } = await supabase.rpc('username_is_taken', {
-    p_username: username,
-    p_user_id: exceptUserId ?? null,
+  const response = await fetch('/api/auth/check-username', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, exceptUserId }),
   });
-  if (error) throw error;
-  return data === true;
+
+  if (!response.ok) {
+    if (response.status === 429) {
+      throw new Error('Too many requests. Please wait a moment.');
+    }
+    throw new Error('Could not check username availability');
+  }
+
+  const data = await response.json() as { taken: boolean };
+  return data.taken === true;
 }

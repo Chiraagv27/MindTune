@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "db:setup": "node scripts/create-optimization-logs-table.mjs"
   },
   "dependencies": {
@@ -27,7 +29,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@tailwindcss/typography": "^0.5.19",
-    "@types/node": "^20",
+    "@types/node": "^22",
     "@types/pg": "^8.20.0",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
@@ -36,11 +38,14 @@
     "eslint-config-next": "16.4.6",
     "pg": "^8.18.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "nanoid": "5.1.16",
     "postcss": "8.5.34",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "ws": "8.23.1"
   }
 }

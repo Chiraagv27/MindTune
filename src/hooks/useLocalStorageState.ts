@@ -5,14 +5,17 @@ export function useLocalStorageState<T>(key: string, initialValue: T) {
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(key);
-      if (raw != null) setValue(JSON.parse(raw) as T);
-    } catch {
-      // ignore
-    } finally {
-      setHydrated(true);
-    }
+    const timer = setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(key);
+        if (raw != null) setValue(JSON.parse(raw) as T);
+      } catch {
+        // ignore
+      } finally {
+        setHydrated(true);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [key]);
 
   useEffect(() => {

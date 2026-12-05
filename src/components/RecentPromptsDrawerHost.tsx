@@ -38,9 +38,18 @@ export function RecentPromptsDrawerHost() {
   useEffect(() => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
+    
     void getSessionUser(supabase).then(({ user }) => {
-      if (user) setUserId(user.id);
+      setUserId(user?.id ?? null);
     });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user?.id ?? null);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {

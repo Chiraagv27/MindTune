@@ -90,8 +90,11 @@ export function ProfileSettingsCard({
 
   useEffect(() => {
     if (profileSaveVersion > 0) {
-      setEditing(false);
-      setRobotPick(null);
+      const timer = setTimeout(() => {
+        setEditing(false);
+        setRobotPick(null);
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, [profileSaveVersion]);
 

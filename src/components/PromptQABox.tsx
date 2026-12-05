@@ -13,19 +13,35 @@ interface PromptQABoxProps {
   explanation: string;
   provider: ProviderId;
   apiKey: string;
-  initialMessages?: QAMessage[];
+  model: string;
   sessionId: string;
 }
 
-export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, initialMessages = [], sessionId }: PromptQABoxProps) {
-  const [messages, setMessages] = useState<QAMessage[]>(initialMessages);
+export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, model, sessionId }: PromptQABoxProps) {
+  // Component is keyed by sessionId in parent, so it fully remounts on session change.
+  // No need for effects to reset state - React handles it via unmount/remount.
+  const [messages, setMessages] = useState<QAMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
+  
+  // Load existing Q&A for this session on mount
   useEffect(() => {
-    setMessages(initialMessages);
-  }, [initialMessages]);
+    const loadQA = async () => {
+      try {
+        const res = await fetch(`/api/qa-history?session_id=${sessionId}`);
+        if (res.ok) {
+          const data = await res.json() as { messages: QAMessage[] };
+          if (data.messages && Array.isArray(data.messages)) {
+            setMessages(data.messages);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load Q&A history:', err);
+      }
+    };
+    void loadQA();
+  }, [sessionId]);
 
   useEffect(() => {
     if (textareaRef.current) {
@@ -53,21 +69,25 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, in
           question: userMessage,
           provider,
           apiKey,
+          model,
           session_id: sessionId,
         }),
       });
 
       if (!res.ok) {
-        throw new Error('Failed to get answer');
+        const errorData = await res.json().catch(() => ({ error: 'Failed to get answer' }));
+        const errorMessage = errorData.error || 'Failed to get answer';
+        throw new Error(errorMessage);
       }
 
       const data = await res.json();
       setMessages((prev) => [...prev, { role: 'assistant', content: data.answer }]);
     } catch (err) {
       console.error(err);
+      const errorMessage = err instanceof Error ? err.message : 'Sorry, I could not answer that question. Please try again.';
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: 'Sorry, I could not answer that question. Please try again.' },
+        { role: 'assistant', content: errorMessage },
       ]);
     } finally {
       setIsLoading(false);

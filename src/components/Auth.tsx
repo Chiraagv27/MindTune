@@ -61,11 +61,17 @@ export function Auth({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('error') !== 'signup_required') return;
-    setError('No account found for that sign-in. Create an account first.');
-    setMode('signup');
+    
+    const timer = setTimeout(() => {
+      setError('No account found for that sign-in. Create an account first.');
+      setMode('signup');
+    }, 0);
+    
     params.delete('error');
     const qs = params.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+    
+    return () => clearTimeout(timer);
   }, []);
 
   const switchMode = (next: 'login' | 'signup' | 'forgot_password') => {
