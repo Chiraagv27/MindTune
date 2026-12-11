@@ -31,7 +31,8 @@
     "qrcode": "^1.5.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "react-markdown": "^10.1.0"
+    "react-markdown": "^10.1.0",
+    "undici": "^6.29.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
