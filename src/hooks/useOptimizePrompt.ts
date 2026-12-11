@@ -218,6 +218,7 @@ export function useOptimizePrompt() {
     sessionId: string;
     provider: ProviderId;
     model: string;
+    error?: string | null;
   }) => {
     setState((s) => ({
       ...s,
@@ -229,7 +230,7 @@ export function useOptimizePrompt() {
       provider: data.provider,
       model: data.model,
       isLoading: false,
-      error: null,
+      error: data.error ?? null,
     }));
   }, []);
 

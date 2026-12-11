@@ -4,10 +4,9 @@ import { Send } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { LazyMarkdown } from '@/components/LazyMarkdown';
 import { authHeaders } from '@/lib/client/authHeader';
-import { mergeLoadedQaMessages, type QaMessage } from '@/lib/client/qaMessages';
 import type { ProviderId } from '@/lib/types';
 
-type QAMessage = QaMessage;
+type QAMessage = { role: 'user' | 'assistant'; content: string };
 
 interface PromptQABoxProps {
   optimizedPrompt: string;
@@ -24,9 +23,11 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, mo
   const [messages, setMessages] = useState<QAMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   
-  // Load existing Q&A for this session on mount
+  // Load existing Q&A for this session on mount. Submitting stays disabled
+  // until this finishes so a late snapshot cannot drop a question just sent.
   useEffect(() => {
     let cancelled = false;
     const loadQA = async () => {
@@ -34,13 +35,15 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, mo
         const res = await fetch(`/api/qa-history?session_id=${encodeURIComponent(sessionId)}`, {
           headers: await authHeaders(),
         });
-        if (!res.ok || cancelled) return;
+        if (cancelled || !res.ok) return;
         const data = await res.json() as { messages: QAMessage[] };
         if (!cancelled && data.messages && Array.isArray(data.messages)) {
-          setMessages((current) => mergeLoadedQaMessages(data.messages, current));
+          setMessages(data.messages);
         }
       } catch (err) {
         console.error('Failed to load Q&A history:', err);
+      } finally {
+        if (!cancelled) setHistoryReady(true);
       }
     };
     void loadQA();
@@ -58,7 +61,7 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, mo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isLoading) return;
+    if (!historyReady || !input.trim() || isLoading) return;
 
     const userMessage = input.trim();
     setInput('');
@@ -150,11 +153,11 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, mo
           placeholder="Ask MindTune...."
           rows={1}
           className="optimizer-qa-input min-h-[44px] w-full resize-none overflow-hidden px-4 py-3 pr-12 shadow-sm transition disabled:opacity-50"
-          disabled={isLoading}
+          disabled={!historyReady || isLoading}
         />
         <button
           type="submit"
-          disabled={!input.trim() || isLoading}
+          disabled={!historyReady || !input.trim() || isLoading}
           className="optimizer-qa-send absolute right-2 top-1/2 inline-flex -translate-y-1/2 items-center justify-center rounded-lg p-2 transition disabled:opacity-50"
         >
           <Send className="h-4 w-4" />
