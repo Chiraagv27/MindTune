@@ -5,11 +5,7 @@ name: Deploy database
 on:
   workflow_call:
     secrets:
-      SUPABASE_ACCESS_TOKEN:
-        required: false
       SUPABASE_DB_PASSWORD:
-        required: false
-      SUPABASE_PROJECT_REF:
         required: false
 
 # Queue production migrations. Do not cancel a push that is already applying SQL.
@@ -39,27 +35,24 @@ jobs:
 
       - name: Apply pending migrations
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          # Prefer the production environment variable. A secret of the same name also works.
-          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
+          # Session pooler hostname only, from the production environment.
+          # GitHub-hosted runners are IPv4-only. db.<ref>.supabase.co is IPv6-only.
+          SUPABASE_POOLER_HOST: ${{ vars.SUPABASE_POOLER_HOST }}
         run: |
           set -euo pipefail
 
           missing=()
-          if [ -z "${SUPABASE_ACCESS_TOKEN}" ]; then
-            missing+=("secret SUPABASE_ACCESS_TOKEN")
+          if [ -z "${SUPABASE_POOLER_HOST}" ]; then
+            missing+=("variable SUPABASE_POOLER_HOST")
           fi
           if [ -z "${SUPABASE_DB_PASSWORD}" ]; then
             missing+=("secret SUPABASE_DB_PASSWORD")
           fi
-          if [ -z "${SUPABASE_PROJECT_REF}" ]; then
-            missing+=("variable SUPABASE_PROJECT_REF")
-          fi
 
           if [ "${#missing[@]}" -gt 0 ]; then
             for item in "${missing[@]}"; do
-              echo "::warning title=Production migrations skipped::Missing ${item} on the production environment. Nothing was applied. SUPABASE_PROJECT_REF must be ktugdxgckxjcjgkwvkwf."
+              echo "::warning title=Production migrations skipped::Missing ${item} on the production environment. Nothing was applied."
             done
             {
               echo "## Production migrations skipped"
@@ -68,9 +61,10 @@ jobs:
               echo
               echo "| Name | Kind | Value |"
               echo "| --- | --- | --- |"
-              echo "| \`SUPABASE_ACCESS_TOKEN\` | Secret | Supabase account access token |"
+              echo "| \`SUPABASE_POOLER_HOST\` | Variable | Session pooler hostname, no port. Example: \`aws-0-ap-southeast-1.pooler.supabase.com\` |"
               echo "| \`SUPABASE_DB_PASSWORD\` | Secret | Database password for the hosted project |"
-              echo "| \`SUPABASE_PROJECT_REF\` | Variable | \`ktugdxgckxjcjgkwvkwf\` |"
+              echo
+              echo "The job connects as \`postgres.ktugdxgckxjcjgkwvkwf\` on port **5432**. Do not use port 6543."
               echo
               echo "Missing now:"
               for item in "${missing[@]}"; do
@@ -80,11 +74,31 @@ jobs:
             exit 0
           fi
 
-          supabase link "${SUPABASE_PROJECT_REF}" --yes
+          # Hostname only. A port, user, or path here could point at the transaction pooler.
+          case "${SUPABASE_POOLER_HOST}" in
+            *:*|*/*|*@*)
+              echo "::warning title=Production migrations skipped::SUPABASE_POOLER_HOST must be the session pooler hostname only, with no port, user, or path. Nothing was applied."
+              {
+                echo "## Production migrations skipped"
+                echo
+                echo "\`SUPABASE_POOLER_HOST\` must be the session pooler hostname only. The workflow always uses port 5432."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+              ;;
+          esac
+
+          # Percent-encode the password so reserved characters survive inside the URL.
+          # Mask the encoded form: it is not identical to the secret when encoding changes it.
+          encoded_password="$(
+            python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe=""))'
+          )"
+          echo "::add-mask::${encoded_password}"
+          db_url="postgresql://postgres.ktugdxgckxjcjgkwvkwf:${encoded_password}@${SUPABASE_POOLER_HOST}:5432/postgres"
+          echo "::add-mask::${db_url}"
 
           dry_log="$(mktemp)"
           set +e
-          supabase db push --dry-run --remote --yes --skip-vault --password "${SUPABASE_DB_PASSWORD}" >"$dry_log" 2>&1
+          supabase db push --dry-run --yes --skip-vault --db-url "${db_url}" >"$dry_log" 2>&1
           dry_status=$?
           set -e
           cat "$dry_log"
@@ -102,10 +116,11 @@ jobs:
 
           # No --include-all. An older file that is still missing fails the push
           # instead of being replayed after a newer version.
-          supabase db push --remote --yes --skip-vault --password "${SUPABASE_DB_PASSWORD}"
+          # Session pooler is port 5432. Port 6543 is the transaction pooler and is not used.
+          supabase db push --yes --skip-vault --db-url "${db_url}"
           {
             echo
             echo "## Push"
             echo
-            echo "Dry run succeeded, then \`supabase db push\` applied pending migrations. \`--include-all\` was not used."
+            echo "Dry run succeeded, then \`supabase db push\` applied pending migrations through the session pooler on port 5432. \`--include-all\` was not used."
           } >> "$GITHUB_STEP_SUMMARY"
