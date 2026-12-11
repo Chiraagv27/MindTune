@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 
 import { getLanguageModel, hasServerKey, resolveModelList } from '@/lib/providers';
 import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
+import { recordAiUsage } from '@/lib/server/aiSpend';
 import { logEvent } from '@/lib/server/log';
 import { reportServerError } from '@/lib/sentry/report';
 import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
@@ -159,6 +160,7 @@ Do not invent API keys or instructions that were not present in the optimized pr
       inputTokens: tokens.input,
       outputTokens: tokens.output,
     });
+    await recordAiUsage(tokens.total, { operation: 'qa', provider, model: modelId });
 
     const answer = text.trim() || 'Sorry, no answer was generated.';
 

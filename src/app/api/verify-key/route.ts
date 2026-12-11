@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateText } from 'ai';
 import { getLanguageModel, getDefaultModels } from '@/lib/providers';
 import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
+import { recordAiUsage } from '@/lib/server/aiSpend';
 import { logEvent } from '@/lib/server/log';
 import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
@@ -56,6 +57,7 @@ async function postVerifyKey(req: NextRequest) {
       inputTokens: tokens.input,
       outputTokens: tokens.output,
     });
+    await recordAiUsage(tokens.total, { operation: 'verify-key', provider, model: modelId });
 
     return NextResponse.json({ valid: true });
   } catch (err) {

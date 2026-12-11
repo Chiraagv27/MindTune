@@ -5,6 +5,7 @@ import { getModeSystemPrompt } from '@/lib/prompts';
 import { splitOptimizedOutput } from '@/lib/delimiter';
 import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/providers';
 import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
+import { recordAiUsage } from '@/lib/server/aiSpend';
 import { logEvent } from '@/lib/server/log';
 import { reportServerError } from '@/lib/sentry/report';
 import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
@@ -162,6 +163,7 @@ async function postOptimize(req: NextRequest) {
           inputTokens: tokens.input,
           outputTokens: tokens.output,
         });
+        await recordAiUsage(tokens.total, { operation: 'optimize', provider, model: modelId });
         if (!sessionId) return;
 
         const { optimizedText, explanation, changes } = splitOptimizedOutput(text);
