@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { LandingExampleToggle } from '@/components/landing/LandingExampleToggle';
 import { LandingHeroOverview } from '@/components/landing/LandingHeroOverview';
+import { LandingMarquee } from '@/components/landing/LandingMarquee';
 import { LandingModeExplorer } from '@/components/landing/LandingModeExplorer';
 import { LandingNavbar, LANDING_NAV } from '@/components/landing/LandingNavbar';
 import { LandingReveal } from '@/components/landing/LandingReveal';
@@ -41,8 +42,6 @@ const NOTES = [
   { title: 'Three ways to tune', body: 'Developer, Beginner, or Step-by-step.' },
   { title: 'Keep what works', body: 'Explanation, follow-up questions, a share link, and a library.' },
 ];
-
-const MODES = ['Developer', 'Beginner', 'Step-by-step'] as const;
 
 const KEEP_ITEMS = [
   { label: 'Explanation', icon: MessageCircle },
@@ -78,13 +77,7 @@ export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
         />
 
         <div className="landing-section-band landing-full-bleed">
-          <div className="landing-marquee-track" aria-hidden>
-            {[...MODES, ...MODES, ...MODES, ...MODES].map((mode, i) => (
-              <span key={`${mode}-${i}`} className="landing-marquee-item">
-                {mode}
-              </span>
-            ))}
-          </div>
+          <LandingMarquee />
         </div>
 
         <LandingSection id="how-it-works">
