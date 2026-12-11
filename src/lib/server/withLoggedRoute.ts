@@ -10,11 +10,13 @@ export function requestIdFrom(req: NextRequest | Request): string {
  * JSON access log for an API route. The body is never logged.
  * The response always carries `x-request-id`.
  */
-export function withLoggedRoute<C = undefined>(
+type NextRouteContext = { params: Promise<Record<string, string | string[]>> };
+
+export function withLoggedRoute<C = NextRouteContext>(
   route: string,
   handler: (req: NextRequest, ctx: C) => Promise<Response> | Response,
 ) {
-  return async (req: NextRequest, ctx?: C): Promise<Response> => {
+  return async (req: NextRequest, ctx?: { params: Promise<unknown> }): Promise<Response> => {
     const requestId = requestIdFrom(req);
     const started = Date.now();
     try {
