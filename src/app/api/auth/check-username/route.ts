@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
-import { clientIp, rateLimit } from '@/lib/server/rateLimit';
+import { clientIp, consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
@@ -13,13 +13,8 @@ async function postCheckUsername(req: NextRequest) {
   try {
     // Rate limit by IP to prevent enumeration abuse
     const ip = clientIp(req);
-    const limited = rateLimit(`username-check:${ip}`, 10, 60 * 1000); // 10 per minute per IP
-    if (!limited.ok) {
-      return NextResponse.json(
-        { error: 'Too many requests. Try again shortly.' },
-        { status: 429, headers: { 'Retry-After': String(limited.retryAfter) } },
-      );
-    }
+    const limited = await consumeBurst(`username-check:${ip}`, 10, 60 * 1000, 'memory');
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { username, exceptUserId } = (await req.json().catch(() => ({}))) as {
       username?: string;

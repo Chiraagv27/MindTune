@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 const NEW_ACCOUNT_WINDOW_MS = 2 * 60 * 1000;
@@ -25,6 +26,9 @@ async function postRequireSignup(req: NextRequest) {
     if (error || !data.user) {
       return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
     }
+
+    const limited = await consumeBurst(`require-signup:${data.user.id}`, 20, 10 * 60 * 1000, 'shared');
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const createdAt = new Date(data.user.created_at).getTime();
     if (!Number.isFinite(createdAt) || Date.now() - createdAt > NEW_ACCOUNT_WINDOW_MS) {

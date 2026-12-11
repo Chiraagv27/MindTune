@@ -8,6 +8,7 @@ import { logEvent } from '@/lib/server/log';
 import { reportServerError } from '@/lib/sentry/report';
 import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
 import {
+  consumeBurst,
   consumeSharedLimit,
   consumeTokenBudget,
   DAILY_WINDOW_MS,
@@ -18,6 +19,7 @@ import {
   QA_DAILY_TOKEN_BUDGET,
   QA_USER_LIMIT,
   QA_WINDOW_MS,
+  tooManyRequests,
 } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import type { ProviderId } from '@/lib/types';
@@ -74,13 +76,8 @@ async function postQa(req: NextRequest) {
     }
 
     // Check rate limits AFTER validation but BEFORE consuming quota
-    const burst = await consumeSharedLimit(`qa:${auth.user.id}`, QA_USER_LIMIT, QA_WINDOW_MS);
-    if (!burst.ok) {
-      return Response.json(
-        { error: `Too many questions. Please wait ${burst.retryAfter} seconds and try again.` },
-        { status: 429, headers: { 'Retry-After': String(burst.retryAfter) } },
-      );
-    }
+    const burst = await consumeBurst(`qa:${auth.user.id}`, QA_USER_LIMIT, QA_WINDOW_MS, 'shared');
+    if (!burst.ok) return tooManyRequests(burst.retryAfter, 'Too many questions');
     const daily = await consumeSharedLimit(`qa-day:${auth.user.id}`, QA_DAILY_LIMIT, DAILY_WINDOW_MS);
     if (!daily.ok) {
       return Response.json(

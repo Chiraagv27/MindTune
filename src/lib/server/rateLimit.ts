@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { rateLimitMessage, type LimitResult } from '@/lib/rateLimitMessage';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { logEvent } from '@/lib/server/log';
+import { getRedis, isRedisConfigured, warnRedisMissing } from '@/lib/server/redis';
+import { limitWithUpstash } from '@/lib/server/upstashLimit';
 
 /** Each signed-in account may tune this many prompts per window. */
 export const OPTIMIZE_USER_LIMIT = 20;
@@ -28,15 +32,15 @@ export function estimateQaTokens(promptLength: number, questionLength: number): 
 }
 
 /**
- * Shared counter for routes that spend model credits.
- * Every server instance reads the same row, so extra instances cannot multiply the limit.
- * Periodically cleans up old buckets.
+ * Postgres account quotas. Daily request caps and token budgets stay here.
+ * The short burst window uses Upstash when Redis is configured (`consumeBurst`);
+ * otherwise it still uses this counter so limits survive extra server instances.
  */
 export async function consumeSharedLimit(
   key: string,
   limit: number,
   windowMs: number,
-): Promise<{ ok: true } | { ok: false; retryAfter: number }> {
+): Promise<LimitResult> {
   const admin = getSupabaseAdminClient();
   if (!admin) return rateLimit(key, limit, windowMs);
 
@@ -70,7 +74,7 @@ export async function consumeTokenBudget(
   tokens: number,
   limit: number,
   windowMs: number,
-): Promise<{ ok: true } | { ok: false; retryAfter: number }> {
+): Promise<LimitResult> {
   const admin = getSupabaseAdminClient();
   if (!admin) return { ok: true };
 
@@ -102,8 +106,38 @@ export function clientIp(req: NextRequest): string {
   return req.headers.get('x-real-ip')?.trim() || 'unknown';
 }
 
+/** Which store enforces a short burst window. Daily quotas are not part of this choice. */
+export function burstBackend(fallback: 'shared' | 'memory'): 'upstash' | 'shared' | 'memory' {
+  return isRedisConfigured() ? 'upstash' : fallback;
+}
+
+/**
+ * Short sliding window. Upstash when configured, otherwise the existing
+ * Postgres counter (`shared`) or the single-instance map (`memory`).
+ */
+export async function consumeBurst(
+  key: string,
+  limit: number,
+  windowMs: number,
+  fallback: 'shared' | 'memory',
+): Promise<LimitResult> {
+  if (burstBackend(fallback) === 'upstash') {
+    const redis = getRedis();
+    if (redis) {
+      try {
+        return await limitWithUpstash(redis, key, limit, windowMs);
+      } catch {
+        logEvent('error', 'rate-limit', { error: 'Error' });
+        return { ok: false, retryAfter: 60 };
+      }
+    }
+  }
+  warnRedisMissing('Burst rate limits use the existing database or in-memory limiter.');
+  return fallback === 'memory' ? rateLimit(key, limit, windowMs) : consumeSharedLimit(key, limit, windowMs);
+}
+
 /** Fixed window. Best-effort on a single server instance. */
-export function rateLimit(key: string, limit: number, windowMs: number): { ok: true } | { ok: false; retryAfter: number } {
+export function rateLimit(key: string, limit: number, windowMs: number): LimitResult {
   const now = Date.now();
   const row = buckets.get(key);
   if (!row || now >= row.reset) {
@@ -117,9 +151,9 @@ export function rateLimit(key: string, limit: number, windowMs: number): { ok: t
   return { ok: true };
 }
 
-export function tooManyRequests(retryAfter: number) {
+export function tooManyRequests(retryAfter: number, subject?: string) {
   return NextResponse.json(
-    { error: 'Too many requests. Try again shortly.' },
+    { error: rateLimitMessage(retryAfter, subject) },
     { status: 429, headers: { 'Retry-After': String(retryAfter) } },
   );
 }

@@ -7,9 +7,11 @@ import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/provider
 import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
 import { recordAiUsage } from '@/lib/server/aiSpend';
 import { logEvent } from '@/lib/server/log';
+import { lookupOptimizationCache, rememberOptimization } from '@/lib/server/optimizeCache';
 import { reportServerError } from '@/lib/sentry/report';
 import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
 import {
+  consumeBurst,
   consumeSharedLimit,
   consumeTokenBudget,
   DAILY_WINDOW_MS,
@@ -50,10 +52,8 @@ async function postOptimizeSync(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const burst = await consumeSharedLimit(`optimize:${auth.user.id}`, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS);
+    const burst = await consumeBurst(`optimize:${auth.user.id}`, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS, 'shared');
     if (!burst.ok) return tooManyRequests(burst.retryAfter);
-    const daily = await consumeSharedLimit(`optimize-day:${auth.user.id}`, OPTIMIZE_DAILY_LIMIT, DAILY_WINDOW_MS);
-    if (!daily.ok) return tooManyRequests(daily.retryAfter);
 
     let body: Partial<OptimizeRequest>;
     try {
@@ -68,21 +68,6 @@ async function postOptimizeSync(req: NextRequest) {
     }
     if (prompt.length > MAX_PROMPT_CHARS) {
       return Response.json({ error: 'Prompt is too long.' }, { status: 400 });
-    }
-
-    const estimatedTokens = estimateOptimizeTokens(prompt.length);
-    const tokenBudget = await consumeTokenBudget(
-      auth.user.id,
-      'optimize-tokens',
-      estimatedTokens,
-      OPTIMIZE_DAILY_TOKEN_BUDGET,
-      DAILY_WINDOW_MS,
-    );
-    if (!tokenBudget.ok) {
-      return Response.json(
-        { error: 'Daily token budget exceeded. Try again tomorrow.' },
-        { status: 429, headers: { 'Retry-After': String(tokenBudget.retryAfter) } },
-      );
     }
 
     const mode: Mode = isMode(body.mode) ? body.mode : 'developer';
@@ -105,6 +90,63 @@ async function postOptimizeSync(req: NextRequest) {
 
     const sessionId = typeof body.session_id === 'string' ? body.session_id.trim() : '';
     const version = (body.version === 'v1' || body.version === 'v2' ? body.version : 'v2') as OptimizeVersion;
+    const cacheIdentity = {
+      userId: auth.user.id,
+      prompt,
+      mode,
+      provider,
+      model: modelId,
+      version,
+      apiKey,
+    };
+    const cached = await lookupOptimizationCache(cacheIdentity);
+    if (cached) {
+      if (sessionId) {
+        const { error } = await auth.admin.from('optimization_logs').insert({
+          session_id: sessionId,
+          user_id: auth.user.id,
+          mode,
+          version,
+          provider,
+          model: modelId,
+          prompt_length: prompt.length,
+          original_prompt: prompt,
+          optimized_length: cached.optimizedText.length,
+          explanation_length: cached.explanation.length + cached.changes.length,
+          optimized_prompt: cached.optimizedText,
+          explanation: cached.explanation,
+          changes: cached.changes,
+        });
+        if (error) console.error('Failed to insert cached optimization log:', error);
+      }
+      logEvent('info', 'optimize.cache', { hit: true, provider, model: modelId });
+      return Response.json({
+        optimizedText: cached.optimizedText,
+        explanation: cached.explanation,
+        changes: cached.changes,
+        rawText: cached.rawText,
+        provider,
+        model: modelId,
+      });
+    }
+
+    const daily = await consumeSharedLimit(`optimize-day:${auth.user.id}`, OPTIMIZE_DAILY_LIMIT, DAILY_WINDOW_MS);
+    if (!daily.ok) return tooManyRequests(daily.retryAfter);
+
+    const estimatedTokens = estimateOptimizeTokens(prompt.length);
+    const tokenBudget = await consumeTokenBudget(
+      auth.user.id,
+      'optimize-tokens',
+      estimatedTokens,
+      OPTIMIZE_DAILY_TOKEN_BUDGET,
+      DAILY_WINDOW_MS,
+    );
+    if (!tokenBudget.ok) {
+      return Response.json(
+        { error: 'Daily token budget exceeded. Try again tomorrow.' },
+        { status: 429, headers: { 'Retry-After': String(tokenBudget.retryAfter) } },
+      );
+    }
 
     if (sessionId) {
       const { error } = await auth.admin.from('optimization_logs').insert({
@@ -145,6 +187,14 @@ async function postOptimizeSync(req: NextRequest) {
     await recordAiUsage(tokens.total, { operation: 'optimize-sync', provider, model: modelId });
 
     const { optimizedText, explanation, changes } = splitOptimizedOutput(text);
+    await rememberOptimization(cacheIdentity, {
+      optimizedText,
+      explanation,
+      changes,
+      rawText: text,
+      provider,
+      model: modelId,
+    });
 
     if (sessionId) {
       const { error } = await auth.admin

@@ -1,3 +1,5 @@
+import { readApiError } from '@/lib/client/apiError';
+
 /** 
  * True when another account already uses this name, ignoring letter case.
  * Uses rate-limited server endpoint to prevent enumeration.
@@ -10,9 +12,7 @@ export async function usernameIsTaken(username: string, exceptUserId?: string): 
   });
 
   if (!response.ok) {
-    if (response.status === 429) {
-      throw new Error('Too many requests. Please wait a moment.');
-    }
+    if (response.status === 429) throw new Error(await readApiError(response));
     throw new Error('Could not check username availability');
   }
 

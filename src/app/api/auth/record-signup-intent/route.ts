@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
@@ -23,6 +24,9 @@ async function postRecordSignupIntent(req: NextRequest) {
     if (error || !data.user) {
       return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
     }
+
+    const limited = await consumeBurst(`record-signup:${data.user.id}`, 10, 10 * 60 * 1000, 'shared');
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     await admin.rpc('mark_signup_completed', { p_user_id: data.user.id });
 

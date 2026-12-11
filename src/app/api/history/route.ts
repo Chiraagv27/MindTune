@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
@@ -13,7 +13,7 @@ async function getHistory(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = await consumeSharedLimit(`history:${auth.user.id}`, 60, 10 * 60 * 1000);
+    const limited = await consumeBurst(`history:${auth.user.id}`, 60, 10 * 60 * 1000, 'shared');
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { searchParams } = new URL(req.url);

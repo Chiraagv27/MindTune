@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /** Copies the signed-in account email and username into profile, login, and provider records. */
@@ -26,6 +27,9 @@ async function postSyncAccount(req: NextRequest) {
     if (userError || !userData.user) {
       return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
     }
+
+    const limited = await consumeBurst(`sync-account:${userData.user.id}`, 20, 10 * 60 * 1000, 'shared');
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { error } = await admin.rpc('sync_account_login', {
       p_user_id: userData.user.id,

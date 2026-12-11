@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
@@ -31,6 +32,9 @@ async function postCheckEmail(req: NextRequest) {
     if (userError || !userData.user) {
       return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
     }
+
+    const limited = await consumeBurst(`check-email:${userData.user.id}`, 30, 10 * 60 * 1000, 'shared');
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     if ((userData.user.email ?? '').trim().toLowerCase() === lookup) {
       return NextResponse.json({ exists: false });

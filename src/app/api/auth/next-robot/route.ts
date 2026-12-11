@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 function robotFromSeed(seed: string) {
@@ -32,6 +33,9 @@ async function getNextRobot(req: NextRequest) {
     if (userError || !userData.user) {
       return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
     }
+
+    const limited = await consumeBurst(`next-robot:${userData.user.id}`, 30, 10 * 60 * 1000, 'shared');
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { data: mine } = await admin
       .from('pp_user_profiles')

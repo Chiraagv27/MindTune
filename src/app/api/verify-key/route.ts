@@ -4,7 +4,7 @@ import { getLanguageModel, getDefaultModels } from '@/lib/providers';
 import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
 import { recordAiUsage } from '@/lib/server/aiSpend';
 import { logEvent } from '@/lib/server/log';
-import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
 import type { ProviderId } from '@/lib/types';
@@ -20,7 +20,7 @@ async function postVerifyKey(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = await consumeSharedLimit(`verify-key:${auth.user.id}`, 10, 10 * 60 * 1000);
+    const limited = await consumeBurst(`verify-key:${auth.user.id}`, 10, 10 * 60 * 1000, 'shared');
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { provider, apiKey } = await req.json();

@@ -3,6 +3,7 @@
 import { Send } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { LazyMarkdown } from '@/components/LazyMarkdown';
+import { readApiError } from '@/lib/client/apiError';
 import { authHeaders } from '@/lib/client/authHeader';
 import type { ProviderId } from '@/lib/types';
 
@@ -74,11 +75,7 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, mo
         }),
       });
 
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ error: 'Failed to get answer' }));
-        const errorMessage = errorData.error || 'Failed to get answer';
-        throw new Error(errorMessage);
-      }
+      if (!res.ok) throw new Error(await readApiError(res));
 
       const data = await res.json();
       setMessages((prev) => [...prev, { role: 'assistant', content: data.answer }]);

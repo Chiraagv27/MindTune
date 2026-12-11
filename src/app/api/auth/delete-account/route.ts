@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
@@ -43,6 +44,9 @@ async function postDeleteAccount(req: NextRequest) {
     if (userData.user.id !== target) {
       return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
     }
+
+    const limited = await consumeBurst(`delete-account:${userData.user.id}`, 5, 60 * 60 * 1000, 'shared');
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     // Extract the most recent authentication time from the JWT's amr (authentication method reference) claim.
     // The amr array contains entries like { method: 'oauth', timestamp: 1234567890 } showing when the user

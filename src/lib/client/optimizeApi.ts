@@ -1,3 +1,4 @@
+import { readApiError } from '@/lib/client/apiError';
 import { authHeaders } from '@/lib/client/authHeader';
 import type { Mode, ProviderId } from '@/lib/types';
 
@@ -27,21 +28,6 @@ function trimOrUndefined(value?: string) {
   return v ? v : undefined;
 }
 
-async function readErrorMessage(res: Response): Promise<string> {
-  const contentType = res.headers.get('content-type') ?? '';
-  if (contentType.includes('application/json')) {
-    try {
-      const data = (await res.json()) as { error?: string };
-      if (typeof data.error === 'string' && data.error.trim()) return data.error.trim();
-      return `Request failed: ${res.status}`;
-    } catch {
-      return `Request failed: ${res.status}`;
-    }
-  }
-
-  const text = await res.text().catch(() => '');
-  return text || `Request failed: ${res.status}`;
-}
 
 export async function postOptimizeSync(args: OptimizeApiArgs): Promise<OptimizeSyncResult> {
   const res = await fetch('/api/optimize-sync', {
@@ -60,7 +46,7 @@ export async function postOptimizeSync(args: OptimizeApiArgs): Promise<OptimizeS
     signal: args.signal,
   });
 
-  if (!res.ok) throw new Error(await readErrorMessage(res));
+  if (!res.ok) throw new Error(await readApiError(res));
   return (await res.json()) as OptimizeSyncResult;
 }
 
@@ -86,7 +72,7 @@ export async function postOptimizeStream(args: OptimizeApiArgs): Promise<{
   });
 
   if (!res.ok || !res.body) {
-    throw new Error(await readErrorMessage(res));
+    throw new Error(await readApiError(res));
   }
 
   const provider = (res.headers.get('x-promptperfect-provider') as ProviderId | null) ?? args.provider;

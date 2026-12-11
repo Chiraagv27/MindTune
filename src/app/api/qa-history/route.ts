@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { clientIp, consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
@@ -10,7 +10,7 @@ async function getQaHistory(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`qa-history:${auth.user.id}:${clientIp(req)}`, 60, 10 * 60 * 1000);
+    const limited = await consumeBurst(`qa-history:${auth.user.id}:${clientIp(req)}`, 60, 10 * 60 * 1000, 'memory');
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const session_id = req.nextUrl.searchParams.get('session_id')?.trim();

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 
-import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
@@ -10,7 +10,7 @@ async function postShare(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = await consumeSharedLimit(`share:${auth.user.id}`, 30, 10 * 60 * 1000);
+    const limited = await consumeBurst(`share:${auth.user.id}`, 30, 10 * 60 * 1000, 'shared');
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { session_id } = (await req.json()) as { session_id?: string };
@@ -61,7 +61,7 @@ async function deleteShare(req: NextRequest) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = await consumeSharedLimit(`unshare:${auth.user.id}`, 30, 10 * 60 * 1000);
+    const limited = await consumeBurst(`unshare:${auth.user.id}`, 30, 10 * 60 * 1000, 'shared');
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { session_id } = (await req.json()) as { session_id?: string };

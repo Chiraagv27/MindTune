@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { clientIp, consumeBurst, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
 import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
@@ -19,7 +19,7 @@ async function deleteHistory(req: NextRequest, context: RouteParams) {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
 
-    const limited = rateLimit(`history-delete:${auth.user.id}:${clientIp(req)}`, 30, 10 * 60 * 1000);
+    const limited = await consumeBurst(`history-delete:${auth.user.id}:${clientIp(req)}`, 30, 10 * 60 * 1000, 'memory');
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
     const { data: target, error: targetErr } = await auth.admin
