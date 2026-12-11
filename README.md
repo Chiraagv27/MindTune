@@ -242,7 +242,7 @@ GitHub Actions workflows live in `.github/workflows/`. Dependabot (`.github/depe
 
 `CI` runs on every pull request and on every push to `main`. `CI branch` runs on a push to any other branch.
 
-A push to a branch that already has an open pull request does not run the checks twice. `CI branch` sees the open pull request and skips lint, tests, and the migration replay. The pull request run is the one that counts. A push to a branch with no pull request runs those checks itself. Fork pull requests run `CI` from the `pull_request` event.
+A push to a branch that already has an open pull request does not run the checks twice. `CI branch` waits up to 40 seconds for a pull request opened from that push, then skips lint, tests, and the migration replay when one exists. The pull request run is the one that counts. A push to a branch that still has no pull request runs those checks itself. Fork pull requests run `CI` from the `pull_request` event.
 
 A newer commit on the same branch cancels the CI run it replaces. Cancelling a pull request run does not cancel a database deploy, and a database deploy does not cancel one that is already applying SQL.
 

@@ -30,17 +30,26 @@ jobs:
         run: |
           set -euo pipefail
           owner="${GITHUB_REPOSITORY%%/*}"
-          if ! count="$(gh api "/repos/${GITHUB_REPOSITORY}/pulls?state=open&head=${owner}:${GITHUB_REF_NAME}&per_page=1" --jq 'length')"; then
-            echo "::warning title=CI branch duplicate check failed::Could not list pull requests. Running checks on this push."
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$count" = "0" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "An open pull request already covers ${GITHUB_REF_NAME}. Pull request CI is the run for this commit."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+          # A pull request is often opened in the seconds after the push. Wait
+          # before starting lint, tests, or the migration replay so that pull
+          # request CI is the only full run for this commit.
+          for attempt in 1 2 3 4 5 6 7 8 9; do
+            if ! count="$(gh api "/repos/${GITHUB_REPOSITORY}/pulls?state=open&head=${owner}:${GITHUB_REF_NAME}&per_page=1" --jq 'length')"; then
+              echo "::warning title=CI branch duplicate check failed::Could not list pull requests. Running checks on this push."
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$count" != "0" ]; then
+              echo "An open pull request covers ${GITHUB_REF_NAME}. Pull request CI is the run for this commit."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$attempt" != "9" ]; then
+              sleep 5
+            fi
+          done
+          echo "No open pull request for ${GITHUB_REF_NAME}. Running checks on this push."
+          echo "run=true" >> "$GITHUB_OUTPUT"
 
   verify:
     name: Branch lint, typecheck, test, and build
