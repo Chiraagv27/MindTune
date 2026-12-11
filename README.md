@@ -267,7 +267,7 @@ Create the `production` environment if it does not exist (Settings, Environments
 
 Keep both on the `production` environment so pull request workflows cannot read them.
 
-GitHub-hosted runners are IPv4-only. `db.ktugdxgckxjcjgkwvkwf.supabase.co` is IPv6-only, so the job does not use that host and does not call `supabase link`. It connects as `postgres.ktugdxgckxjcjgkwvkwf` through `SUPABASE_POOLER_HOST` on port **5432** (session mode). Port 6543 is the transaction pooler and is not used.
+GitHub-hosted runners are IPv4-only. `db.ktugdxgckxjcjgkwvkwf.supabase.co` is IPv6-only, so the job does not use that host and does not call `supabase link`. It connects as `postgres.ktugdxgckxjcjgkwvkwf` through `SUPABASE_POOLER_HOST` on port **5432** (session mode). Port 6543 is the transaction pooler and is not used. Before the password is placed in a URL, the host must end in `.pooler.supabase.com`. Any other value skips the job.
 
 If `SUPABASE_POOLER_HOST` or `SUPABASE_DB_PASSWORD` is missing, the job still exits successfully. It writes a warning on the run and a job summary that names the missing values. It does not touch the database. Add the values and re-run **Deploy database**.
 
@@ -277,7 +277,12 @@ When both are present, the job runs `supabase db push --dry-run --db-url ...` an
 
 Migrations in this repo were originally applied by running SQL in the dashboard, not by the CLI. History on the hosted project has to list every version that is already live before the first automatic push. If it does not, the push tries that file and stops on the first statement that collides with an object that already exists. Repair from the oldest missing version upward:
 
+The values above live on the GitHub `production` environment. A local repair has to set them in the shell first. The host is the session pooler hostname only, and it must end in `.pooler.supabase.com`. `read -rs` takes the password without printing it.
+
 ```bash
+export SUPABASE_POOLER_HOST='aws-0-ap-southeast-1.pooler.supabase.com'
+read -rs SUPABASE_DB_PASSWORD
+export SUPABASE_DB_PASSWORD
 # Same encoding as Deploy database. A raw # or / in the password makes the URL invalid.
 encoded_password="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe=""))')"
 supabase migration repair --status applied <version> --db-url "postgresql://postgres.ktugdxgckxjcjgkwvkwf:${encoded_password}@${SUPABASE_POOLER_HOST}:5432/postgres"

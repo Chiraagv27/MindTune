@@ -74,7 +74,9 @@ jobs:
             exit 0
           fi
 
-          # Hostname only. A port, user, or path here could point at the transaction pooler.
+          # Check the destination before the password is placed in a URL.
+          # A port, user, or path could point at the transaction pooler.
+          # The username does not prove which server answered, so the host must be Supabase's pooler.
           case "${SUPABASE_POOLER_HOST}" in
             *:*|*/*|*@*)
               echo "::warning title=Production migrations skipped::SUPABASE_POOLER_HOST must be the session pooler hostname only, with no port, user, or path. Nothing was applied."
@@ -82,6 +84,16 @@ jobs:
                 echo "## Production migrations skipped"
                 echo
                 echo "\`SUPABASE_POOLER_HOST\` must be the session pooler hostname only. The workflow always uses port 5432."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+              ;;
+            *.pooler.supabase.com) ;;
+            *)
+              echo "::warning title=Production migrations skipped::SUPABASE_POOLER_HOST must end in .pooler.supabase.com. Nothing was applied."
+              {
+                echo "## Production migrations skipped"
+                echo
+                echo "\`SUPABASE_POOLER_HOST\` must be a Supabase session pooler hostname ending in \`.pooler.supabase.com\`. The password was not used."
               } >> "$GITHUB_STEP_SUMMARY"
               exit 0
               ;;
