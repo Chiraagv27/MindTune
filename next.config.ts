@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 /** Public origin allowed to read same-site responses. Same-origin script tags do not need CORS. */
 function allowedOrigin(): string {
@@ -34,6 +35,32 @@ const staticAssetHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
 ];
 
+function withOptionalSentry(config: NextConfig): NextConfig {
+  const token = process.env.SENTRY_AUTH_TOKEN?.trim();
+  if (!token) return config;
+
+  const org = process.env.SENTRY_ORG?.trim();
+  const project = process.env.SENTRY_PROJECT?.trim();
+  if (!org || !project) {
+    console.warn(
+      "[sentry] SENTRY_AUTH_TOKEN is set but SENTRY_ORG or SENTRY_PROJECT is missing. Source map upload is skipped.",
+    );
+    return config;
+  }
+
+  return withSentryConfig(config, {
+    org,
+    project,
+    authToken: token,
+    silent: true,
+    telemetry: false,
+    suppressOnRouterTransitionStartWarning: true,
+    errorHandler(error: Error) {
+      console.warn(`[sentry] Source map upload failed: ${error.message}`);
+    },
+  });
+}
+
 const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react"],
@@ -48,4 +75,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withOptionalSentry(nextConfig);

@@ -1,6 +1,7 @@
 import { hasServerKey } from '@/lib/providers';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
-export async function GET() {
+async function getConfig() {
   return Response.json({
     providers: {
       google: hasServerKey('google'),
@@ -10,3 +11,5 @@ export async function GET() {
     },
   });
 }
+
+export const GET = withLoggedRoute('GET /api/config', getConfig);

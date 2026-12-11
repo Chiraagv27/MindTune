@@ -2,12 +2,13 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
  * POST /api/auth/resolve-login
  * Signed-in only. Returns whether a username exists, never the account email.
  */
-export async function POST(req: NextRequest) {
+async function postResolveLogin(req: NextRequest) {
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
@@ -33,3 +34,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/auth/resolve-login', postResolveLogin);

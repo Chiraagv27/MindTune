@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateText } from 'ai';
 import { getLanguageModel, getDefaultModels } from '@/lib/providers';
+import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
+import { logEvent } from '@/lib/server/log';
 import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
+import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
 import type { ProviderId } from '@/lib/types';
 
 const VALID_PROVIDERS: ProviderId[] = ['google', 'openai', 'anthropic', 'groq'];
@@ -11,7 +14,7 @@ function isProvider(p: unknown): p is ProviderId {
   return VALID_PROVIDERS.includes(p as ProviderId);
 }
 
-export async function POST(req: NextRequest) {
+async function postVerifyKey(req: NextRequest) {
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
@@ -33,11 +36,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No models available for provider' }, { status: 400 });
     }
 
-    // Make a minimal single-token call to verify the key
-    await generateText({
-      model: getLanguageModel({ provider, apiKey: apiKey.trim(), model: '' }, models[0]),
+    const requestId = requestIdFrom(req);
+    const started = Date.now();
+    const modelId = models[0];
+    const { usage } = await generateText({
+      model: getLanguageModel({ provider, apiKey: apiKey.trim(), model: '' }, modelId),
       prompt: 'Say "ok".',
       maxOutputTokens: 5,
+      experimental_telemetry: aiTelemetry('verify-key', { provider, model: modelId }),
+    });
+    const tokens = usageTokens(usage);
+    logEvent('info', 'ai.call', {
+      requestId,
+      operation: 'verify-key',
+      provider,
+      model: modelId,
+      ok: true,
+      durationMs: Date.now() - started,
+      inputTokens: tokens.input,
+      outputTokens: tokens.output,
     });
 
     return NextResponse.json({ valid: true });
@@ -56,3 +73,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ valid: false, reason }, { status: 200 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/verify-key', postVerifyKey);

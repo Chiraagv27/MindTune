@@ -2,12 +2,13 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
 
 /** GET /api/history: recent optimizations for the signed-in user only. */
-export async function GET(req: NextRequest) {
+async function getHistory(req: NextRequest) {
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
@@ -50,3 +51,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export const GET = withLoggedRoute('GET /api/history', getHistory);

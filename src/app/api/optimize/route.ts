@@ -4,6 +4,10 @@ import type { NextRequest } from 'next/server';
 import { getModeSystemPrompt } from '@/lib/prompts';
 import { splitOptimizedOutput } from '@/lib/delimiter';
 import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/providers';
+import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
+import { logEvent } from '@/lib/server/log';
+import { reportServerError } from '@/lib/sentry/report';
+import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
 import {
   consumeSharedLimit,
   consumeTokenBudget,
@@ -45,7 +49,7 @@ function resolveModelId(modelIds: string[], modelOverride?: string): string {
   return id;
 }
 
-export async function POST(req: NextRequest) {
+async function postOptimize(req: NextRequest) {
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
@@ -126,12 +130,38 @@ export async function POST(req: NextRequest) {
         }
     }
 
+    const requestId = requestIdFrom(req);
+    const started = Date.now();
     const result = streamText({
       model,
       system,
       prompt,
       maxOutputTokens: 8192,
-      onFinish: async ({ text }) => {
+      experimental_telemetry: aiTelemetry('optimize', { provider, model: modelId, mode }),
+      onError: ({ error }) => {
+        logEvent('error', 'ai.call', {
+          requestId,
+          operation: 'optimize',
+          provider,
+          model: modelId,
+          ok: false,
+          durationMs: Date.now() - started,
+          error: error instanceof Error ? error.name : 'Error',
+        });
+        reportServerError(error, { operation: 'optimize', provider, model: modelId });
+      },
+      onFinish: async ({ text, usage }) => {
+        const tokens = usageTokens(usage);
+        logEvent('info', 'ai.call', {
+          requestId,
+          operation: 'optimize',
+          provider,
+          model: modelId,
+          ok: true,
+          durationMs: Date.now() - started,
+          inputTokens: tokens.input,
+          outputTokens: tokens.output,
+        });
         if (!sessionId) return;
 
         const { optimizedText, explanation, changes } = splitOptimizedOutput(text);
@@ -172,7 +202,15 @@ export async function POST(req: NextRequest) {
       headers: upstream.headers,
     });
   } catch (err) {
-    console.error('[api/optimize]', err);
+    logEvent('error', 'ai.call', {
+      requestId: requestIdFrom(req),
+      operation: 'optimize',
+      ok: false,
+      error: err instanceof Error ? err.name : 'Error',
+    });
+    reportServerError(err, { operation: 'optimize' });
     return Response.json({ error: 'Failed to optimize prompt' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/optimize', postOptimize);

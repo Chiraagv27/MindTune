@@ -1,12 +1,13 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
  * POST /api/auth/record-signup-intent
  * Records that this user came through the signup flow (not login).
  * Called immediately after OAuth signup completes.
  */
-export async function POST(req: NextRequest) {
+async function postRecordSignupIntent(req: NextRequest) {
   try {
     const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
     if (!token) {
@@ -31,3 +32,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/auth/record-signup-intent', postRecordSignupIntent);

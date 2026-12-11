@@ -2,13 +2,14 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
 /** DELETE /api/history/[id]: delete one of the signed-in user's history rows. */
-export async function DELETE(req: NextRequest, context: RouteParams) {
+async function deleteHistory(req: NextRequest, context: RouteParams) {
   try {
     const { id } = await context.params;
     if (!id) {
@@ -67,3 +68,5 @@ export async function DELETE(req: NextRequest, context: RouteParams) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export const DELETE = withLoggedRoute('DELETE /api/history/[id]', deleteHistory);

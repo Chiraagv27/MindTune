@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 function robotFromSeed(seed: string) {
   const hash = createHash('md5').update(seed).digest('hex');
@@ -14,7 +15,7 @@ function robotFromSeed(seed: string) {
  * GET /api/auth/next-robot
  * Returns a RoboHash set1 robot that no other account is using.
  */
-export async function GET(req: NextRequest) {
+async function getNextRobot(req: NextRequest) {
   try {
     const header = req.headers.get('authorization') ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
@@ -57,3 +58,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Could not find an unused robot.' }, { status: 500 });
   }
 }
+
+export const GET = withLoggedRoute('GET /api/auth/next-robot', getNextRobot);

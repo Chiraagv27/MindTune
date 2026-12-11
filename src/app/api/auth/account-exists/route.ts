@@ -2,12 +2,13 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
  * POST /api/auth/account-exists
  * Signed-in only. Anonymous callers cannot probe whether an email is registered.
  */
-export async function POST(req: NextRequest) {
+async function postAccountExists(req: NextRequest) {
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
@@ -30,3 +31,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/auth/account-exists', postAccountExists);

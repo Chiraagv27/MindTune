@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
  * POST /api/auth/check-email
@@ -7,7 +8,7 @@ import { getSupabaseAdminClient } from '@/lib/server/adminClient';
  * Header: Authorization: Bearer <access token>
  * Returns { exists: true } only when a different account already uses that email.
  */
-export async function POST(req: NextRequest) {
+async function postCheckEmail(req: NextRequest) {
   try {
     const header = req.headers.get('authorization') ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
@@ -47,3 +48,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/auth/check-email', postCheckEmail);

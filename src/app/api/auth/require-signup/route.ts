@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 const NEW_ACCOUNT_WINDOW_MS = 2 * 60 * 1000;
 
@@ -8,7 +9,7 @@ const NEW_ACCOUNT_WINDOW_MS = 2 * 60 * 1000;
  * user created moments ago without explicit signup intent, remove that account
  * so they can sign up properly.
  */
-export async function POST(req: NextRequest) {
+async function postRequireSignup(req: NextRequest) {
   try {
     const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
     if (!token) {
@@ -50,3 +51,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/auth/require-signup', postRequireSignup);

@@ -2,6 +2,10 @@ import { generateText } from 'ai';
 import type { NextRequest } from 'next/server';
 
 import { getLanguageModel, hasServerKey, resolveModelList } from '@/lib/providers';
+import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
+import { logEvent } from '@/lib/server/log';
+import { reportServerError } from '@/lib/sentry/report';
+import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
 import {
   consumeSharedLimit,
   consumeTokenBudget,
@@ -27,7 +31,7 @@ function isProvider(value: unknown): value is ProviderId {
 }
 
 /** POST /api/qa: answer a follow-up question about the optimized prompt; persists Q&A rows */
-export async function POST(req: NextRequest) {
+async function postQa(req: NextRequest) {
   const auth = await requireUser(req);
   if ('error' in auth) return auth.error;
 
@@ -135,11 +139,25 @@ Do not invent API keys or instructions that were not present in the optimized pr
 
     const userContent = `## Optimized prompt\n${optimizedPrompt}\n\n## What changed / why\n${explanation || '(none)'}\n\n## User question\n${question}`;
 
-    const { text } = await generateText({
+    const requestId = requestIdFrom(req);
+    const started = Date.now();
+    const { text, usage } = await generateText({
       model,
       system,
       prompt: userContent,
       maxOutputTokens: 2048,
+      experimental_telemetry: aiTelemetry('qa', { provider, model: modelId }),
+    });
+    const tokens = usageTokens(usage);
+    logEvent('info', 'ai.call', {
+      requestId,
+      operation: 'qa',
+      provider,
+      model: modelId,
+      ok: true,
+      durationMs: Date.now() - started,
+      inputTokens: tokens.input,
+      outputTokens: tokens.output,
     });
 
     const answer = text.trim() || 'Sorry, no answer was generated.';
@@ -165,7 +183,15 @@ Do not invent API keys or instructions that were not present in the optimized pr
 
     return Response.json({ answer });
   } catch (err) {
-    console.error('[api/qa]', err);
+    logEvent('error', 'ai.call', {
+      requestId: requestIdFrom(req),
+      operation: 'qa',
+      ok: false,
+      error: err instanceof Error ? err.name : 'Error',
+    });
+    reportServerError(err, { operation: 'qa' });
     return Response.json({ error: 'Could not answer that question.' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/qa', postQa);

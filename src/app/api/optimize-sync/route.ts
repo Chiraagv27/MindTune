@@ -4,6 +4,10 @@ import type { NextRequest } from 'next/server';
 import { getModeSystemPrompt } from '@/lib/prompts';
 import { splitOptimizedOutput } from '@/lib/delimiter';
 import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/providers';
+import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
+import { logEvent } from '@/lib/server/log';
+import { reportServerError } from '@/lib/sentry/report';
+import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
 import {
   consumeSharedLimit,
   consumeTokenBudget,
@@ -40,7 +44,7 @@ function resolveModelId(modelIds: string[], modelOverride?: string): string {
  * Non-streaming variant of /api/optimize. Used by the v1 (non-streaming)
  * code path in useOptimizePrompt. Returns the full result in one response.
  */
-export async function POST(req: NextRequest) {
+async function postOptimizeSync(req: NextRequest) {
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
@@ -117,11 +121,25 @@ export async function POST(req: NextRequest) {
         if (error) console.error('Failed to insert optimization log:', error);
     }
 
-    const { text } = await generateText({
+    const requestId = requestIdFrom(req);
+    const started = Date.now();
+    const { text, usage } = await generateText({
       model,
       system,
       prompt,
       maxOutputTokens: 8192,
+      experimental_telemetry: aiTelemetry('optimize-sync', { provider, model: modelId, mode }),
+    });
+    const tokens = usageTokens(usage);
+    logEvent('info', 'ai.call', {
+      requestId,
+      operation: 'optimize-sync',
+      provider,
+      model: modelId,
+      ok: true,
+      durationMs: Date.now() - started,
+      inputTokens: tokens.input,
+      outputTokens: tokens.output,
     });
 
     const { optimizedText, explanation, changes } = splitOptimizedOutput(text);
@@ -150,7 +168,15 @@ export async function POST(req: NextRequest) {
       model: modelId,
     });
   } catch (err) {
-    console.error('[api/optimize-sync]', err);
+    logEvent('error', 'ai.call', {
+      requestId: requestIdFrom(req),
+      operation: 'optimize-sync',
+      ok: false,
+      error: err instanceof Error ? err.name : 'Error',
+    });
+    reportServerError(err, { operation: 'optimize-sync' });
     return Response.json({ error: 'Failed to optimize prompt' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/optimize-sync', postOptimizeSync);

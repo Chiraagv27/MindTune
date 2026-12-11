@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
  * POST /api/auth/delete-account
@@ -7,7 +8,7 @@ import { getSupabaseAdminClient } from '@/lib/server/adminClient';
  * Permanently deletes the account and all associated data.
  * Requires recent authentication (within 5 minutes).
  */
-export async function POST(req: NextRequest) {
+async function postDeleteAccount(req: NextRequest) {
   try {
     const header = req.headers.get('authorization') ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
@@ -114,3 +115,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/auth/delete-account', postDeleteAccount);

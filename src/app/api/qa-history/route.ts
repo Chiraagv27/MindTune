@@ -2,9 +2,10 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { clientIp, rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /** GET /api/qa-history?session_id=: Q&A for a session the signed-in user owns. */
-export async function GET(req: NextRequest) {
+async function getQaHistory(req: NextRequest) {
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
@@ -54,3 +55,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export const GET = withLoggedRoute('GET /api/qa-history', getQaHistory);

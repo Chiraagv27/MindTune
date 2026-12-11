@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
 import { clientIp, rateLimit } from '@/lib/server/rateLimit';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /**
  * POST /api/auth/check-username
@@ -8,7 +9,7 @@ import { clientIp, rateLimit } from '@/lib/server/rateLimit';
  * Rate-limited username availability check for signup and profile edit.
  * Anonymous access allowed (for signup flow), but heavily rate-limited.
  */
-export async function POST(req: NextRequest) {
+async function postCheckUsername(req: NextRequest) {
   try {
     // Rate limit by IP to prevent enumeration abuse
     const ip = clientIp(req);
@@ -51,3 +52,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/auth/check-username', postCheckUsername);

@@ -1,8 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
 /** Copies the signed-in account email and username into profile, login, and provider records. */
-export async function POST(req: NextRequest) {
+async function postSyncAccount(req: NextRequest) {
   try {
     const header = req.headers.get('authorization') ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
@@ -51,3 +52,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Could not update your account.' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/auth/sync-account', postSyncAccount);

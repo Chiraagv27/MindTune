@@ -3,8 +3,9 @@ import { nanoid } from 'nanoid';
 
 import { consumeSharedLimit, tooManyRequests } from '@/lib/server/rateLimit';
 import { requireUser } from '@/lib/server/requireUser';
+import { withLoggedRoute } from '@/lib/server/withLoggedRoute';
 
-export async function POST(req: NextRequest) {
+async function postShare(req: NextRequest) {
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function deleteShare(req: NextRequest) {
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
@@ -90,3 +91,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Request failed' }, { status: 500 });
   }
 }
+
+export const POST = withLoggedRoute('POST /api/share', postShare);
+export const DELETE = withLoggedRoute('DELETE /api/share', deleteShare);
