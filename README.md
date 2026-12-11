@@ -1,5 +1,8 @@
 # MindTune
 
+[![CI](https://github.com/Chiraagv27/MindTune/actions/workflows/ci.yml/badge.svg)](https://github.com/Chiraagv27/MindTune/actions/workflows/ci.yml)
+[![Deploy database](https://github.com/Chiraagv27/MindTune/actions/workflows/deploy-database.yml/badge.svg)](https://github.com/Chiraagv27/MindTune/actions/workflows/deploy-database.yml)
+
 **Speak messy. Get precision.**
 
 MindTune is an AI-powered prompt optimiser that transforms rough, unstructured ideas, typed or spoken, into sharp, high-quality prompts. It scores your prompt in real time, explains every change it makes, and saves your full history so you can pick up exactly where you left off.
@@ -96,7 +99,7 @@ SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 
 ### 4. Set up the database
 
-Apply the migrations to your Supabase project. In the Supabase Dashboard, open the **SQL Editor** and run each file in `supabase/migrations/` in order.
+Apply the migrations to your Supabase project. Production uses the **Deploy database** workflow in the CI/CD section below. For a new project, you can still open the **SQL Editor** and run each file in `supabase/migrations/` in order.
 
 The migrations create the following tables:
 - `optimization_logs`: stores prompts, scores, explanations, feedback, and share IDs
@@ -219,11 +222,69 @@ src/
 
 ## Deploying to Vercel
 
+Vercel's Git integration deploys the app. Pull requests get preview deployments. A merge to `main` deploys production. That path is unchanged.
+
 1. Push your repository to GitHub
 2. Import the project in [Vercel](https://vercel.com/)
 3. Add all environment variables from the table above in **Project Settings → Environment Variables**
 4. Update your Supabase **Site URL** and **Redirect URLs** to your Vercel deployment URL
 5. Deploy
+
+Database migrations are not part of the Vercel build. They run in GitHub Actions. See CI/CD below.
+
+---
+
+## CI/CD
+
+Two GitHub Actions workflows live in `.github/workflows/`. Dependabot (`.github/dependabot.yml`) opens weekly update pull requests for npm and GitHub Actions.
+
+### Pull requests and pushes to `main`
+
+`CI` installs with `npm ci` from `package-lock.json`, restores the npm cache and the Next.js build cache, then runs lint, `tsc --noEmit`, `npm test`, and `npm run build`. A second job starts a local Supabase Postgres and replays `supabase/migrations` from scratch (`supabase db start`, then `supabase db reset --no-seed`). A migration that Postgres rejects fails the pull request. The build uses dummy public env values and does not need real API keys.
+
+A newer commit on the same branch cancels the CI run it replaces.
+
+### Production database
+
+`Deploy database` runs on every push to `main`, in parallel with the Vercel production deployment. It does not deploy the Next.js app.
+
+Migrations run alongside the Vercel build, not behind a gate in front of it. Vercel starts as soon as `main` moves, and turning that off would drop the Git integration. `supabase db push` is usually finished while Vercel is still building, so the schema often lands first. That is not a guarantee. Each change has to survive both orders: if Vercel deploys first, the new app must still work with the old schema; if the migration runs first, the app already in production must still work with the new schema.
+
+The job is in a GitHub Environment named `production`. Add required reviewers there if a person should approve before SQL runs. Vercel will not wait for that approval. Until someone approves, the new app can be live while the migration is still pending.
+
+If `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, or `SUPABASE_PROJECT_REF` is missing, the job exits successfully and writes a notice. It does not touch the database. Add the values and re-run **Deploy database**.
+
+| Name | Kind | Value |
+|---|---|---|
+| `SUPABASE_ACCESS_TOKEN` | Secret | Supabase account access token ([dashboard](https://supabase.com/dashboard/account/tokens)) |
+| `SUPABASE_DB_PASSWORD` | Secret | Database password for the hosted project |
+| `SUPABASE_PROJECT_REF` | Variable, or a secret with the same name | `ktugdxgckxjcjgkwvkwf` |
+
+Put them on the `production` environment (Settings → Environments → production) so pull request workflows cannot read them.
+
+`supabase link` plus `supabase db push --remote` applies only versions that are not already in `supabase_migrations.schema_migrations`. Files already recorded are skipped, even if the SQL in git has been edited since. The first run creates that history table if needed.
+
+Migrations in this repo were originally applied by running SQL in the dashboard, not by the CLI. If the history table is empty, the first push tries every file from the start and stops on the first statement that collides with an object that already exists. `20261204000000_comprehensive_security_fixes.sql` is included in that pending list, because pull request #7 left it as a manual SQL step and nothing in git records it as applied. It runs on the first push only after every earlier version is already recorded or applies cleanly. If an earlier file fails, repair history from the oldest version upward:
+
+```bash
+supabase migration repair --status applied <version> --remote
+```
+
+Mark a version applied only when that SQL is already on the hosted database, and only after every older version is applied or repaired the same way. Do not repair a version that still needs to run. Do not record a newer version while an older one is still missing from the history table.
+
+The deploy workflow does not pass `--include-all`. If a newer version is recorded first, the next `supabase db push` stops and asks for that flag instead of applying the older file. That is intentional. `--include-all` would run every out-of-order file, including ones that undo a later change. `20261202140000_rate_limit_and_username.sql` grants `anon` execute on `username_is_taken`, and `20261204000000_comprehensive_security_fixes.sql` revokes it. Recording the December 4 file as applied and then replaying the December 2 file would restore anonymous execute, and the revoke would not run again.
+
+`supabase/config.jsonc` is for local replay and CI. Do not run `supabase config push` against the hosted project.
+
+### Branch protection
+
+After this pull request's checks have run once:
+
+1. Open Settings → Branches → Add a classic rule, or Settings → Rules → Rulesets, for `main`.
+2. Require a pull request before merging.
+3. Require status checks to pass. Add **Lint, typecheck, test, and build** and **Replay migrations**.
+4. Also require the Vercel preview check that already appears on pull requests, so a red preview cannot merge.
+5. Under Settings → Environments, open `production` (the first deploy run creates it if you have not) and add required reviewers.
 
 ---
 

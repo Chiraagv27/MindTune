@@ -1,3 +1,28 @@
+-- These tables already existed on the hosted project (created outside this
+-- migration history). A from-scratch replay failed here because nothing in
+-- supabase/migrations created them before this ALTER.
+CREATE TABLE IF NOT EXISTS public.pp_users (
+  id uuid PRIMARY KEY REFERENCES auth.users (id) ON DELETE CASCADE,
+  email text,
+  password_hash text NOT NULL DEFAULT '',
+  provider text NOT NULL DEFAULT 'gemini',
+  model text NOT NULL DEFAULT 'gemini-2.0-flash',
+  api_key text NOT NULL DEFAULT '',
+  name text,
+  CONSTRAINT pp_users_email_key UNIQUE (email)
+);
+
+CREATE TABLE IF NOT EXISTS public.pp_user_profiles (
+  id uuid PRIMARY KEY REFERENCES auth.users (id) ON DELETE CASCADE,
+  email text,
+  display_name text NOT NULL DEFAULT 'User',
+  avatar_url text,
+  optimization_count integer NOT NULL DEFAULT 0,
+  favorite_mode text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 ALTER TABLE public.pp_user_profiles
   ADD COLUMN IF NOT EXISTS robot_hash text;
 

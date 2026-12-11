@@ -79,13 +79,22 @@ revoke all on function public.assign_unique_robot() from public, anon, authentic
 revoke all on function public.delete_auth_user_on_personal_info_delete() from public, anon, authenticated;
 revoke all on function public.handle_new_user_personal_info() from public, anon, authenticated;
 revoke all on function public.pp_handle_new_auth_user() from public, anon, authenticated;
-revoke all on function public.pp_handle_new_pp_user_profile() from public, anon, authenticated;
 
 grant execute on function public.assign_unique_robot() to supabase_auth_admin, service_role;
 grant execute on function public.delete_auth_user_on_personal_info_delete() to supabase_auth_admin, service_role;
 grant execute on function public.handle_new_user_personal_info() to supabase_auth_admin, service_role;
 grant execute on function public.pp_handle_new_auth_user() to supabase_auth_admin, service_role;
-grant execute on function public.pp_handle_new_pp_user_profile() to supabase_auth_admin, service_role;
+
+-- The hosted database has this helper. It was never defined in this repo, so a
+-- from-scratch replay cannot revoke a function that does not exist.
+do $$
+begin
+  if to_regprocedure('public.pp_handle_new_pp_user_profile()') is not null then
+    revoke all on function public.pp_handle_new_pp_user_profile() from public, anon, authenticated;
+    grant execute on function public.pp_handle_new_pp_user_profile() to supabase_auth_admin, service_role;
+  end if;
+end;
+$$;
 
 alter function public.handle_new_user_personal_info() set search_path = public;
 alter function public.delete_auth_user_on_personal_info_delete() set search_path = public;
