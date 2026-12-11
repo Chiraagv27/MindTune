@@ -4,9 +4,10 @@ import { Send } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { LazyMarkdown } from '@/components/LazyMarkdown';
 import { authHeaders } from '@/lib/client/authHeader';
+import { mergeLoadedQaMessages, type QaMessage } from '@/lib/client/qaMessages';
 import type { ProviderId } from '@/lib/types';
 
-type QAMessage = { role: 'user' | 'assistant'; content: string };
+type QAMessage = QaMessage;
 
 interface PromptQABoxProps {
   optimizedPrompt: string;
@@ -27,22 +28,25 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, mo
   
   // Load existing Q&A for this session on mount
   useEffect(() => {
+    let cancelled = false;
     const loadQA = async () => {
       try {
         const res = await fetch(`/api/qa-history?session_id=${encodeURIComponent(sessionId)}`, {
           headers: await authHeaders(),
         });
-        if (res.ok) {
-          const data = await res.json() as { messages: QAMessage[] };
-          if (data.messages && Array.isArray(data.messages)) {
-            setMessages(data.messages);
-          }
+        if (!res.ok || cancelled) return;
+        const data = await res.json() as { messages: QAMessage[] };
+        if (!cancelled && data.messages && Array.isArray(data.messages)) {
+          setMessages((current) => mergeLoadedQaMessages(data.messages, current));
         }
       } catch (err) {
         console.error('Failed to load Q&A history:', err);
       }
     };
     void loadQA();
+    return () => {
+      cancelled = true;
+    };
   }, [sessionId]);
 
   useEffect(() => {

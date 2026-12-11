@@ -46,14 +46,14 @@ function resolveModelId(modelIds: string[], modelOverride?: string): string {
 
 export async function POST(req: NextRequest) {
   let inserted = false;
-  let sessionId = '';
+  let logId = '';
   let userId = '';
   let admin: SupabaseClient | null = null;
 
   const dropLog = async () => {
-    if (!inserted || !admin) return;
+    if (!inserted || !admin || !logId) return;
     inserted = false;
-    await discardOptimizationLog(admin, userId, sessionId);
+    await discardOptimizationLog(admin, userId, logId);
   };
 
   try {
@@ -103,23 +103,30 @@ export async function POST(req: NextRequest) {
     const modelId = resolveModelId(modelIds, modelOverride);
     const model = getLanguageModel({ provider, model: modelId, apiKey }, modelId);
 
-    sessionId = typeof body.session_id === 'string' ? body.session_id.trim() : '';
+    const sessionId = typeof body.session_id === 'string' ? body.session_id.trim() : '';
     const version = (body.version === 'v1' || body.version === 'v2' ? body.version : 'v2') as OptimizeVersion;
     if (sessionId) {
-      const { error } = await auth.admin.from('optimization_logs').insert({
-        session_id: sessionId,
-        user_id: auth.user.id,
-        mode,
-        version,
-        provider,
-        model: modelId,
-        prompt_length: prompt.length,
-        original_prompt: prompt,
-        optimized_length: 0,
-        explanation_length: 0,
-      });
-      if (error) console.error('Failed to insert optimization log:', error);
-      else inserted = true;
+      const { data, error } = await auth.admin
+        .from('optimization_logs')
+        .insert({
+          session_id: sessionId,
+          user_id: auth.user.id,
+          mode,
+          version,
+          provider,
+          model: modelId,
+          prompt_length: prompt.length,
+          original_prompt: prompt,
+          optimized_length: 0,
+          explanation_length: 0,
+        })
+        .select('id')
+        .maybeSingle();
+      if (error || !data?.id) console.error('Failed to insert optimization log:', error);
+      else {
+        inserted = true;
+        logId = data.id;
+      }
     }
 
     let failed = false;
@@ -153,13 +160,11 @@ export async function POST(req: NextRequest) {
             explanation,
             changes,
           })
-          .eq('session_id', sessionId)
+          .eq('id', logId)
           .eq('user_id', auth.user.id);
 
         if (error) {
           console.error('Failed to update optimization log onFinish:', error);
-          await dropLog();
-          return;
         }
         inserted = false;
       },

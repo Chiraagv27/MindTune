@@ -281,6 +281,18 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
 
 
+    const optimizedPrompt = item.optimized_prompt ?? '';
+
+    if (!optimizedPrompt.trim()) {
+
+      setSaveError('This run has no optimized prompt to save.');
+
+      return;
+
+    }
+
+
+
     setSavingId(item.id);
 
     setSaveError(null);
@@ -297,7 +309,7 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
       originalPrompt: item.original_prompt ?? '',
 
-      optimizedPrompt: item.optimized_prompt ?? '',
+      optimizedPrompt,
 
       explanation: item.explanation ?? '',
 

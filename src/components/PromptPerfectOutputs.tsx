@@ -28,6 +28,8 @@ interface PromptPerfectOutputsProps {
   usedProvider?: ProviderId | string;
   /** Reserved: when true, hide empty placeholder cards (unused for Recent +). */
   hideEmptyShell?: boolean;
+  /** The tune failed, so the history row is gone and session actions would 404. */
+  tuneFailed?: boolean;
 }
 
 function PromptPerfectOutputsInner(props: PromptPerfectOutputsProps) {
@@ -81,17 +83,19 @@ function PromptPerfectOutputsInner(props: PromptPerfectOutputsProps) {
 
       {hasResult && !props.isLoading ? (
         <>
-          <PromptQABox
-            key={props.sessionId}
-            optimizedPrompt={props.optimizedText}
-            explanation={props.explanation}
-            provider={props.provider}
-            apiKey={props.apiKey}
-            model={props.model ?? ''}
-            sessionId={props.sessionId}
-          />
+          {props.tuneFailed ? null : (
+            <PromptQABox
+              key={props.sessionId}
+              optimizedPrompt={props.optimizedText}
+              explanation={props.explanation}
+              provider={props.provider}
+              apiKey={props.apiKey}
+              model={props.model ?? ''}
+              sessionId={props.sessionId}
+            />
+          )}
           <div className="optimizer-results-actions flex flex-wrap items-center gap-2">
-            <ShareButton sessionId={props.sessionId} />
+            {props.tuneFailed ? null : <ShareButton sessionId={props.sessionId} />}
             <SavePromptButton
               originalPrompt={props.originalText}
               optimizedPrompt={props.optimizedText}

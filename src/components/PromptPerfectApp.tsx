@@ -479,6 +479,7 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
             userId={userId}
             usedProvider={usedProvider}
             hideEmptyShell={hideEmptyResultShell}
+            tuneFailed={Boolean(error)}
           />
         </div>
           </div>

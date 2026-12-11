@@ -1,6 +1,7 @@
--- delete_account_atomic used to delete from api_token_budgets. That table is
--- gone (see 20261204150000), so the delete aborts the whole function and the
--- account is left in place. Replace the function without those tables.
+-- delete_account_atomic used to delete from api_token_budgets. Production
+-- already dropped that table, so the delete aborts and the account stays.
+-- Replace the function before dropping the tables (20261204160000) so a
+-- database that still has them never has a function that queries a missing table.
 -- Idempotent: CREATE OR REPLACE, and the grants are repeated.
 
 create or replace function public.delete_account_atomic(

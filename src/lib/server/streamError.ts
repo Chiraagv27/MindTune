@@ -36,16 +36,62 @@ export function wrapStreamWithError(body: ReadableStream<Uint8Array>): ReadableS
   });
 }
 
-function streamErrorSpan(text: string): { start: number; end: number } | null {
-  const start = text.indexOf(STREAM_ERROR_PREFIX);
-  if (start === -1) return null;
-  const jsonStart = start + STREAM_ERROR_PREFIX.length;
-  const jsonEnd = text.indexOf(STREAM_ERROR_SUFFIX, jsonStart);
-  if (jsonEnd === -1) return { start, end: text.length };
-  return { start, end: jsonEnd + STREAM_ERROR_SUFFIX.length };
+/** End index of one JSON object, or null when the value is unfinished or not an object. */
+function jsonObjectEnd(text: string, start: number): number | null {
+  if (text[start] !== '{') return null;
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      if (escape) escape = false;
+      else if (char === '\\') escape = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+    if (char === '{') depth += 1;
+    else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return null;
 }
 
-/** Remove the __PP_ERROR__ envelope so it is not shown as prompt text. */
+function streamErrorSpan(text: string): { start: number; end: number; message: string } | null {
+  let from = 0;
+  while (from < text.length) {
+    const start = text.indexOf(STREAM_ERROR_PREFIX, from);
+    if (start === -1) return null;
+    const jsonStart = start + STREAM_ERROR_PREFIX.length;
+    const jsonEnd = jsonObjectEnd(text, jsonStart);
+    const framed =
+      jsonEnd !== null && text.startsWith(STREAM_ERROR_SUFFIX, jsonEnd);
+    if (framed && jsonEnd !== null) {
+      try {
+        const parsed = JSON.parse(text.slice(jsonStart, jsonEnd)) as { error?: unknown };
+        if (typeof parsed.error === 'string') {
+          return {
+            start,
+            end: jsonEnd + STREAM_ERROR_SUFFIX.length,
+            message: parsed.error,
+          };
+        }
+      } catch {
+        // A literal marker in prompt text is not an envelope.
+      }
+    }
+    from = jsonStart;
+  }
+  return null;
+}
+
+/** Remove a complete __PP_ERROR__ envelope so it is not shown as prompt text. */
 export function stripStreamErrorEnvelope(text: string): string {
   const span = streamErrorSpan(text);
   if (!span) return text;
@@ -56,17 +102,7 @@ export function stripStreamErrorEnvelope(text: string): string {
   return before + after;
 }
 
-/** Read the error message from a __PP_ERROR__ envelope, if present. */
+/** Read the error message from a complete __PP_ERROR__ envelope, if present. */
 export function extractStreamError(text: string): string | null {
-  const span = streamErrorSpan(text);
-  if (!span) return null;
-  const jsonStart = span.start + STREAM_ERROR_PREFIX.length;
-  const jsonEnd = text.indexOf(STREAM_ERROR_SUFFIX, jsonStart);
-  if (jsonEnd === -1) return null;
-  try {
-    const parsed = JSON.parse(text.slice(jsonStart, jsonEnd)) as { error?: unknown };
-    return typeof parsed.error === 'string' ? parsed.error : null;
-  } catch {
-    return null;
-  }
+  return streamErrorSpan(text)?.message ?? null;
 }
