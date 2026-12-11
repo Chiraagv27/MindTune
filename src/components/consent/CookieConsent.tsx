@@ -31,10 +31,10 @@ export function CookieConsent() {
         {!showPrefs ? (
           <>
             <p className="text-sm leading-relaxed text-zinc-300">
-              We use essential storage for sign-in and your preferences. Optional analytics help us improve MindTune
-              only if you allow it. See our{' '}
+              MindTune stores essential data in your browser so you can stay signed in and keep your preferences.
+              Optional analytics run only if you allow them. Read the{' '}
               <Link href="/privacy" className="font-medium text-sky-400 hover:text-sky-300">
-                Privacy policy
+                Privacy Policy
               </Link>
               .
             </p>
@@ -63,8 +63,8 @@ export function CookieConsent() {
             <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm text-zinc-300">
               <input type="checkbox" checked disabled className="mt-1" />
               <span>
-                <span className="font-medium text-zinc-100">Essential</span> — required for auth and app features
-                (always on).
+                <span className="font-medium text-zinc-100">Essential.</span> Required for sign-in and application
+                features. This choice stays on.
               </span>
             </label>
             <label className="mt-3 flex cursor-pointer items-start gap-3 text-sm text-zinc-300">
@@ -75,8 +75,8 @@ export function CookieConsent() {
                 className="mt-1"
               />
               <span>
-                <span className="font-medium text-zinc-100">Analytics</span> — anonymous usage events when you configure
-                an analytics ID.
+                <span className="font-medium text-zinc-100">Analytics.</span> Event names such as the start of sign-in
+                or sign-up, and only when analytics is configured for this site.
               </span>
             </label>
             <div className="mt-4 flex flex-wrap gap-2">
