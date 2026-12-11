@@ -2,13 +2,14 @@ name: CI
 
 on:
   pull_request:
+  # Vercel builds every branch push. `pull_request` alone missed the commit
+  # whose preview failed, so typecheck this push even when that event does not run.
   push:
-    branches:
-      - main
 
 # A new push or PR update cancels the run it replaces.
+# head_ref is the branch on pull_request; ref_name is the branch on push.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
@@ -42,7 +43,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .next/cache
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**/*.ts', 'src/**/*.tsx', 'src/**/*.js', 'src/**/*.jsx', 'next.config.ts', 'tsconfig.json', 'postcss.config.mjs') }}
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**/*.ts', 'src/**/*.tsx', 'src/**/*.js', 'src/**/*.jsx', '__tests__/**/*.ts', '__tests__/**/*.tsx', 'next.config.ts', 'tsconfig.json', 'postcss.config.mjs') }}
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
 
@@ -52,8 +53,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Full project check, including `__tests__`. `--incremental false` ignores any
+      # tsbuildinfo restored with the Next cache. Next's in-process checker skips
+      # those files; `next build` uses the TypeScript CLI so it does not.
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npx tsc --noEmit --incremental false
 
       - name: Test
         run: npm test

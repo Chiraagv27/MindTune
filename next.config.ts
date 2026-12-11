@@ -64,6 +64,10 @@ function withOptionalSentry(config: NextConfig): NextConfig {
 const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react"],
+    // Next's in-process checker drops diagnostics in `__tests__` and `*.test.ts`.
+    // The Vercel preview runs `tsc` on the whole tsconfig instead. Use that same
+    // check locally and in CI so a test-only type error fails `next build`.
+    useTypeScriptCli: true,
   },
   async headers() {
     return [

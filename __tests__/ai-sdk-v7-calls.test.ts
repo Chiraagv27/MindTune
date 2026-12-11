@@ -4,6 +4,7 @@ import type {
   LanguageModelV4FinishReason,
   LanguageModelV4GenerateResult,
   LanguageModelV4StreamPart,
+  LanguageModelV4StreamResult,
   LanguageModelV4Usage,
 } from '@ai-sdk/provider';
 import { generateText, streamText } from 'ai';
@@ -39,7 +40,7 @@ function mockModel(seen: LanguageModelV4CallOptions[]): LanguageModelV4 {
         warnings: [],
       };
     },
-    async doStream(options) {
+    async doStream(options): Promise<LanguageModelV4StreamResult> {
       seen.push(options);
       return {
         stream: new ReadableStream<LanguageModelV4StreamPart>({
