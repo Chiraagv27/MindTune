@@ -70,8 +70,30 @@ export function modeScoreTextClass(mode: string) {
   return MODE_SCORE_TEXT[key] ?? 'text-violet-600 dark:text-[#d2bbff]';
 }
 
-export function modeDisplayLabel(mode: string) {
+export function modeDisplayLabel(mode: string | null | undefined) {
   return MODE_LABELS[normalizeAppMode(mode)];
+}
+
+/** History and library text columns are nullable in the database. */
+export function promptText(value: string | null | undefined): string {
+  return value ?? '';
+}
+
+export function matchesHistoryFilter(
+  item: {
+    original_prompt?: string | null;
+    optimized_prompt?: string | null;
+    mode?: string | null;
+  },
+  query: string,
+): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    promptText(item.original_prompt).toLowerCase().includes(q) ||
+    promptText(item.optimized_prompt).toLowerCase().includes(q) ||
+    modeDisplayLabel(item.mode).toLowerCase().includes(q)
+  );
 }
 
 export function formatRelativeTime(iso: string) {
@@ -101,14 +123,14 @@ export function formatHistoryWhen(iso: string): { label: string; recent: boolean
 }
 
 /** Rough token estimate for drawer metrics (chars / 4). */
-export function estimateTokenCount(text: string) {
-  const t = text.trim();
+export function estimateTokenCount(text: string | null | undefined) {
+  const t = promptText(text).trim();
   if (!t) return 0;
   return Math.max(1, Math.ceil(t.length / 4));
 }
 
-export function historyCardTitle(prompt: string, maxLen = 72) {
-  const oneLine = prompt.replace(/\s+/g, ' ').trim();
+export function historyCardTitle(prompt: string | null | undefined, maxLen = 72) {
+  const oneLine = promptText(prompt).replace(/\s+/g, ' ').trim();
   if (oneLine.length <= maxLen) return oneLine;
   return `${oneLine.slice(0, maxLen - 1).trim()}…`;
 }

@@ -80,8 +80,8 @@ export async function findLibraryCollectionsForHistory(
   userId: string,
   items: Array<{
     id: string;
-    original_prompt: string;
-    optimized_prompt: string;
+    original_prompt: string | null;
+    optimized_prompt: string | null;
     mode: string;
     provider?: string;
   }>,
@@ -112,14 +112,16 @@ export async function findLibraryCollectionsForHistory(
 
   const out: Record<string, string> = {};
   for (const item of items) {
-    if (!item.optimized_prompt.trim()) continue;
+    const original = item.original_prompt ?? '';
+    const optimized = item.optimized_prompt ?? '';
+    if (!optimized.trim()) continue;
     const strict = libraryMatchKey(
-      item.original_prompt,
-      item.optimized_prompt,
+      original,
+      optimized,
       item.mode,
       item.provider ?? 'google',
     );
-    const loose = `${item.original_prompt}\u0001${item.optimized_prompt}`;
+    const loose = `${original}\u0001${optimized}`;
     const collection = byStrictKey.get(strict) ?? byContentKey.get(loose);
     if (collection) out[item.id] = collection;
   }

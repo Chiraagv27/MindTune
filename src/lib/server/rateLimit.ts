@@ -24,10 +24,24 @@ function dropExpired(now: number) {
   }
 }
 
+function firstIp(value: string | null): string {
+  return value?.split(',')[0]?.trim() || '';
+}
+
+/**
+ * Address of the caller. Prefer platform headers that the edge sets itself.
+ * The first X-Forwarded-For hop is client-supplied and is not used.
+ */
+export function clientIpFromHeaders(headers: { get(name: string): string | null }): string {
+  const real = headers.get('x-real-ip')?.trim() || '';
+  if (real) return real;
+  const vercel = firstIp(headers.get('x-vercel-forwarded-for'));
+  if (vercel) return vercel;
+  return 'unknown';
+}
+
 export function clientIp(req: NextRequest): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
-  return req.headers.get('x-real-ip')?.trim() || 'unknown';
+  return clientIpFromHeaders(req.headers);
 }
 
 /** Fixed window. Counts requests in this server process. */

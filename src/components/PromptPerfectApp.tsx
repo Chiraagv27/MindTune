@@ -319,8 +319,9 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
     async (item: HistoryItem) => {
       clearModeWorkspaces();
       setHideEmptyResultShell(false);
-      setPromptLoad({ text: item.original_prompt, key: Date.now() });
-      setTunedOriginal(item.original_prompt);
+      const original = item.original_prompt ?? '';
+      setPromptLoad({ text: original, key: Date.now() });
+      setTunedOriginal(original);
       setMode(normalizeAppMode(item.mode));
       setProvider((item.provider?.trim() || 'google') as ProviderId);
 

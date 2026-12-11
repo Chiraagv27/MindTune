@@ -1,5 +1,10 @@
-import { type NextRequest, NextResponse } from 'next/server';
-import { getSupabaseAdminClient } from '@/lib/server/adminClient';
+import { type NextRequest } from 'next/server';
+
+import { rateLimit, tooManyRequests } from '@/lib/server/rateLimit';
+import { requireUser } from '@/lib/server/requireUser';
+
+const CHECK_EMAIL_LIMIT = 20;
+const CHECK_EMAIL_WINDOW_MS = 10 * 60 * 1000;
 
 /**
  * POST /api/auth/check-email
@@ -9,41 +14,31 @@ import { getSupabaseAdminClient } from '@/lib/server/adminClient';
  */
 export async function POST(req: NextRequest) {
   try {
-    const header = req.headers.get('authorization') ?? '';
-    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-    if (!token) {
-      return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
-    }
+    const auth = await requireUser(req);
+    if ('error' in auth) return auth.error;
 
-    const { email } = await req.json() as { email?: string };
+    const limited = rateLimit(`check-email:${auth.user.id}`, CHECK_EMAIL_LIMIT, CHECK_EMAIL_WINDOW_MS);
+    if (!limited.ok) return tooManyRequests(limited.retryAfter);
+
+    const { email } = (await req.json()) as { email?: string };
     const lookup = email?.trim().toLowerCase() ?? '';
     if (!lookup.includes('@')) {
-      return NextResponse.json({ error: 'A valid email is required.' }, { status: 400 });
+      return Response.json({ error: 'A valid email is required.' }, { status: 400 });
     }
 
-    const admin = getSupabaseAdminClient();
-    if (!admin) {
-      return NextResponse.json({ error: 'Admin client not configured' }, { status: 500 });
+    if ((auth.user.email ?? '').trim().toLowerCase() === lookup) {
+      return Response.json({ exists: false });
     }
 
-    const { data: userData, error: userError } = await admin.auth.getUser(token);
-    if (userError || !userData.user) {
-      return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
-    }
-
-    if ((userData.user.email ?? '').trim().toLowerCase() === lookup) {
-      return NextResponse.json({ exists: false });
-    }
-
-    const { data, error } = await admin.rpc('auth_email_taken_by_other', {
+    const { data, error } = await auth.admin.rpc('auth_email_taken_by_other', {
       lookup_email: lookup,
-      current_user_id: userData.user.id,
+      current_user_id: auth.user.id,
     });
     if (error) throw error;
 
-    return NextResponse.json({ exists: Boolean(data) });
+    return Response.json({ exists: Boolean(data) });
   } catch (err) {
     console.error('check-email error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return Response.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

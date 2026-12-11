@@ -84,10 +84,10 @@ export default function LibraryPage() {
       const q = search.trim().toLowerCase();
       const matchesSearch =
         !q ||
-        p.title.toLowerCase().includes(q) ||
+        (p.title ?? '').toLowerCase().includes(q) ||
         (p.collection ?? '').toLowerCase().includes(q) ||
-        p.original_prompt.toLowerCase().includes(q) ||
-        p.optimized_prompt.toLowerCase().includes(q);
+        (p.original_prompt ?? '').toLowerCase().includes(q) ||
+        (p.optimized_prompt ?? '').toLowerCase().includes(q);
       const matchesMode = modeFilter === 'all' || toAppMode(p.mode) === modeFilter;
       const name = p.collection?.trim() || 'Ungrouped';
       const matchesCollection = !collectionFocus || name === collectionFocus;

@@ -1,49 +1,21 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-/**
- * Test: History filter crash with null optimized_prompt (Bug #1)
- * 
- * This test verifies that the history filter doesn't crash when
- * an optimization_logs row has null or undefined optimized_prompt
- * (which can happen after a failed or cancelled run).
- */
+import { historyCardTitle, matchesHistoryFilter } from '@/lib/modeStyles';
 
-describe('History Filter', () => {
-  it('should not crash when optimized_prompt is null or undefined', () => {
-  // Simulate the filter logic from HistoryPanel.tsx
-  const mockHistory = [
-    { 
-      id: '1', 
-      original_prompt: 'test prompt', 
-      optimized_prompt: 'optimized', 
-      mode: 'developer' 
-    },
-    { 
-      id: '2', 
-      original_prompt: 'failed prompt', 
-      optimized_prompt: null as unknown as string, // Failed run - null optimized_prompt
-      mode: 'beginner' 
-    },
-    { 
-      id: '3', 
-      original_prompt: 'cancelled prompt', 
-      optimized_prompt: undefined as unknown as string, // Cancelled run - undefined
-      mode: 'step-by-step' 
-    },
-  ];
+describe('History filter and titles', () => {
+  it('does not throw when prompt text is null', () => {
+    const rows = [
+      { id: '1', original_prompt: 'test prompt', optimized_prompt: 'optimized result', mode: 'developer' },
+      { id: '2', original_prompt: null, optimized_prompt: null, mode: 'beginner' },
+      { id: '3', original_prompt: 'cancelled prompt', optimized_prompt: null, mode: 'step-by-step' },
+    ];
 
-  const filter = 'optimized';
-  const q = filter.trim().toLowerCase();
+    expect(() => rows.filter((item) => matchesHistoryFilter(item, 'optimized'))).not.toThrow();
+    expect(() => rows.map((item) => historyCardTitle(item.original_prompt, 64))).not.toThrow();
 
-  // This should not crash with the fix
-  const filtered = mockHistory.filter(
-    (item) =>
-      item.original_prompt.toLowerCase().includes(q) ||
-      (item.optimized_prompt && item.optimized_prompt.toLowerCase().includes(q)) ||
-      item.mode.toLowerCase().includes(q),
-  );
-
-    expect(filtered).toHaveLength(1);
-    expect(filtered[0].id).toBe('1');
+    const filtered = rows.filter((item) => matchesHistoryFilter(item, 'optimized'));
+    expect(filtered.map((item) => item.id)).toEqual(['1']);
+    expect(historyCardTitle(null, 64)).toBe('');
+    expect(historyCardTitle(undefined, 64)).toBe('');
   });
 });

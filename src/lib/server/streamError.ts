@@ -36,15 +36,35 @@ export function wrapStreamWithError(body: ReadableStream<Uint8Array>): ReadableS
   });
 }
 
-/** Strip a trailing __PP_ERROR__ envelope from streamed text, if present. */
+function streamErrorSpan(text: string): { start: number; end: number } | null {
+  const start = text.indexOf(STREAM_ERROR_PREFIX);
+  if (start === -1) return null;
+  const jsonStart = start + STREAM_ERROR_PREFIX.length;
+  const jsonEnd = text.indexOf(STREAM_ERROR_SUFFIX, jsonStart);
+  if (jsonEnd === -1) return { start, end: text.length };
+  return { start, end: jsonEnd + STREAM_ERROR_SUFFIX.length };
+}
+
+/** Remove the __PP_ERROR__ envelope so it is not shown as prompt text. */
+export function stripStreamErrorEnvelope(text: string): string {
+  const span = streamErrorSpan(text);
+  if (!span) return text;
+  let before = text.slice(0, span.start);
+  let after = text.slice(span.end);
+  if (before.endsWith('\n')) before = before.slice(0, -1);
+  if (after.startsWith('\n')) after = after.slice(1);
+  return before + after;
+}
+
+/** Read the error message from a __PP_ERROR__ envelope, if present. */
 export function extractStreamError(text: string): string | null {
-  const idx = text.indexOf(STREAM_ERROR_PREFIX);
-  if (idx === -1) return null;
-  const start = idx + STREAM_ERROR_PREFIX.length;
-  const end = text.indexOf(STREAM_ERROR_SUFFIX, start);
-  if (end === -1) return null;
+  const span = streamErrorSpan(text);
+  if (!span) return null;
+  const jsonStart = span.start + STREAM_ERROR_PREFIX.length;
+  const jsonEnd = text.indexOf(STREAM_ERROR_SUFFIX, jsonStart);
+  if (jsonEnd === -1) return null;
   try {
-    const parsed = JSON.parse(text.slice(start, end)) as { error?: unknown };
+    const parsed = JSON.parse(text.slice(jsonStart, jsonEnd)) as { error?: unknown };
     return typeof parsed.error === 'string' ? parsed.error : null;
   } catch {
     return null;

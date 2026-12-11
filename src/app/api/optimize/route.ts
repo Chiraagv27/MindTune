@@ -1,4 +1,5 @@
 import { streamText } from 'ai';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { NextRequest } from 'next/server';
 
 import { getModeSystemPrompt } from '@/lib/prompts';
@@ -13,6 +14,7 @@ import {
   OPTIMIZE_WINDOW_MS,
   tooManyRequests,
 } from '@/lib/server/rateLimit';
+import { discardOptimizationLog } from '@/lib/server/optimizationLog';
 import { requireUser } from '@/lib/server/requireUser';
 import { wrapStreamWithError } from '@/lib/server/streamError';
 import type { Mode, OptimizeRequest, OptimizeVersion, ProviderId } from '@/lib/types';
@@ -43,9 +45,22 @@ function resolveModelId(modelIds: string[], modelOverride?: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  let inserted = false;
+  let sessionId = '';
+  let userId = '';
+  let admin: SupabaseClient | null = null;
+
+  const dropLog = async () => {
+    if (!inserted || !admin) return;
+    inserted = false;
+    await discardOptimizationLog(admin, userId, sessionId);
+  };
+
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
+    admin = auth.admin;
+    userId = auth.user.id;
 
     const burst = await consumeSharedLimit(`optimize:${auth.user.id}`, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS);
     if (!burst.ok) return tooManyRequests(burst.retryAfter);
@@ -88,33 +103,45 @@ export async function POST(req: NextRequest) {
     const modelId = resolveModelId(modelIds, modelOverride);
     const model = getLanguageModel({ provider, model: modelId, apiKey }, modelId);
 
-    const sessionId = typeof body.session_id === 'string' ? body.session_id.trim() : '';
+    sessionId = typeof body.session_id === 'string' ? body.session_id.trim() : '';
     const version = (body.version === 'v1' || body.version === 'v2' ? body.version : 'v2') as OptimizeVersion;
     if (sessionId) {
       const { error } = await auth.admin.from('optimization_logs').insert({
-          session_id: sessionId,
-          user_id: auth.user.id,
-          mode,
-          version,
-          provider,
-          model: modelId,
-          prompt_length: prompt.length,
-          original_prompt: prompt,
-          optimized_length: 0,
-          explanation_length: 0,
-        });
-        if (error) {
-          console.error('Failed to insert optimization log:', error);
-        }
+        session_id: sessionId,
+        user_id: auth.user.id,
+        mode,
+        version,
+        provider,
+        model: modelId,
+        prompt_length: prompt.length,
+        original_prompt: prompt,
+        optimized_length: 0,
+        explanation_length: 0,
+      });
+      if (error) console.error('Failed to insert optimization log:', error);
+      else inserted = true;
     }
 
+    let failed = false;
     const result = streamText({
       model,
       system,
       prompt,
       maxOutputTokens: 8192,
-      onFinish: async ({ text }) => {
-        if (!sessionId) return;
+      abortSignal: req.signal,
+      onError: () => {
+        failed = true;
+        void dropLog();
+      },
+      onAbort: () => {
+        failed = true;
+        void dropLog();
+      },
+      onFinish: async ({ text, finishReason }) => {
+        if (failed || finishReason === 'error' || !inserted) {
+          await dropLog();
+          return;
+        }
 
         const { optimizedText, explanation, changes } = splitOptimizedOutput(text);
         const { error } = await auth.admin
@@ -123,15 +150,18 @@ export async function POST(req: NextRequest) {
             optimized_length: optimizedText.length,
             explanation_length: explanation.length + changes.length,
             optimized_prompt: optimizedText,
-            explanation: explanation,
-            changes: changes,
+            explanation,
+            changes,
           })
           .eq('session_id', sessionId)
           .eq('user_id', auth.user.id);
-        
+
         if (error) {
           console.error('Failed to update optimization log onFinish:', error);
+          await dropLog();
+          return;
         }
+        inserted = false;
       },
     });
 
@@ -154,6 +184,7 @@ export async function POST(req: NextRequest) {
       headers: upstream.headers,
     });
   } catch (err) {
+    await dropLog();
     console.error('[api/optimize]', err);
     return Response.json({ error: 'Failed to optimize prompt' }, { status: 500 });
   }

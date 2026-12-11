@@ -29,7 +29,9 @@ export function PromptQABox({ optimizedPrompt, explanation, provider, apiKey, mo
   useEffect(() => {
     const loadQA = async () => {
       try {
-        const res = await fetch(`/api/qa-history?session_id=${sessionId}`);
+        const res = await fetch(`/api/qa-history?session_id=${encodeURIComponent(sessionId)}`, {
+          headers: await authHeaders(),
+        });
         if (res.ok) {
           const data = await res.json() as { messages: QAMessage[] };
           if (data.messages && Array.isArray(data.messages)) {
