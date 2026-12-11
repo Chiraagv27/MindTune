@@ -71,7 +71,4 @@ grant execute on function public.prevent_personal_info_email_update() to authent
 -- ============================================================================
 
 -- Email enumeration is handled in Supabase Auth settings and in the app:
--- uniform signup and login responses, and the rate-limit tables.
-
-comment on table public.api_rate_buckets is
-  'Rate limiting helps prevent email enumeration by limiting signup/login attempts';
+-- uniform signup and login responses, plus the in-process request limits.
