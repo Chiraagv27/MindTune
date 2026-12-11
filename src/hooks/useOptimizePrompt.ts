@@ -13,7 +13,7 @@ import {
   postOptimizeSync,
   readUint8Stream,
 } from '@/lib/client/optimizeApi';
-import { extractStreamError } from '@/lib/server/streamError';
+import { extractStreamError, stripStreamErrorEnvelope } from '@/lib/server/streamError';
 import { isRetryableProviderError } from '@/lib/providers';
 import type { Mode, OptimizeVersion, ProviderId } from '@/lib/types';
 
@@ -164,15 +164,21 @@ export function useOptimizePrompt() {
           flushStream(applyBuffer);
         });
 
+        const streamError = extractStreamError(buffer);
+        buffer = stripStreamErrorEnvelope(buffer);
         applyBuffer();
 
         // streamText can fail after response headers are sent (e.g. a 402
         // RESOURCE_EXHAUSTED). The server wraps that into a detectable
         // envelope so we can surface it instead of showing an empty result.
-        const streamError = extractStreamError(buffer);
         if (streamError) {
+          const visible = splitOptimizedOutput(buffer);
           setState((s) => ({
             ...s,
+            rawText: buffer,
+            optimizedText: visible.optimizedText,
+            explanation: visible.explanation,
+            changes: visible.changes,
             isLoading: false,
             error: streamError,
           }));
@@ -212,6 +218,7 @@ export function useOptimizePrompt() {
     sessionId: string;
     provider: ProviderId;
     model: string;
+    error?: string | null;
   }) => {
     setState((s) => ({
       ...s,
@@ -223,7 +230,7 @@ export function useOptimizePrompt() {
       provider: data.provider,
       model: data.model,
       isLoading: false,
-      error: null,
+      error: data.error ?? null,
     }));
   }, []);
 

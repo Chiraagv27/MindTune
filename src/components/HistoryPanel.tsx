@@ -26,6 +26,8 @@ import {
 
   historyCardTitle,
 
+  matchesHistoryFilter,
+
   modeDisplayLabel,
 
   modeDrawerTone,
@@ -45,9 +47,9 @@ export interface HistoryItem {
 
   id: string;
 
-  original_prompt: string;
+  original_prompt: string | null;
 
-  optimized_prompt: string;
+  optimized_prompt: string | null;
 
   mode: string;
 
@@ -173,11 +175,7 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
       (item) =>
 
-        item.original_prompt.toLowerCase().includes(q) ||
-
-        (item.optimized_prompt && item.optimized_prompt.toLowerCase().includes(q)) ||
-
-        modeDisplayLabel(item.mode).toLowerCase().includes(q),
+        matchesHistoryFilter(item, q),
 
     );
 
@@ -205,7 +203,7 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
     try {
 
-      const deleteError = await deleteOptimizationHistoryRow(userId, target);
+      const deleteError = await deleteOptimizationHistoryRow(userId, target.id);
 
       if (deleteError) throw new Error(deleteError);
 
@@ -283,6 +281,18 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
 
 
+    const optimizedPrompt = item.optimized_prompt ?? '';
+
+    if (!optimizedPrompt.trim()) {
+
+      setSaveError('This run has no optimized prompt to save.');
+
+      return;
+
+    }
+
+
+
     setSavingId(item.id);
 
     setSaveError(null);
@@ -293,13 +303,13 @@ export function HistoryPanel({ userId, isOpen, onClose, onSelect, onNewPrompt }:
 
       userId,
 
-      title: item.original_prompt.trim().slice(0, 48) || 'Saved prompt',
+      title: historyCardTitle(item.original_prompt, 48) || 'Saved prompt',
 
       collection: nextCollection,
 
-      originalPrompt: item.original_prompt,
+      originalPrompt: item.original_prompt ?? '',
 
-      optimizedPrompt: item.optimized_prompt,
+      optimizedPrompt,
 
       explanation: item.explanation ?? '',
 

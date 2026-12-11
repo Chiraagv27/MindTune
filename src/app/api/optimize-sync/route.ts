@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { NextRequest } from 'next/server';
 
 import { getModeSystemPrompt } from '@/lib/prompts';
@@ -13,6 +14,7 @@ import {
   OPTIMIZE_WINDOW_MS,
   tooManyRequests,
 } from '@/lib/server/rateLimit';
+import { discardOptimizationLog } from '@/lib/server/optimizationLog';
 import { requireUser } from '@/lib/server/requireUser';
 import type { Mode, OptimizeRequest, OptimizeVersion, ProviderId } from '@/lib/types';
 
@@ -38,9 +40,22 @@ function resolveModelId(modelIds: string[], modelOverride?: string): string {
  * code path in useOptimizePrompt. Returns the full result in one response.
  */
 export async function POST(req: NextRequest) {
+  let inserted = false;
+  let logId = '';
+  let userId = '';
+  let admin: SupabaseClient | null = null;
+
+  const dropLog = async () => {
+    if (!inserted || !admin || !logId) return;
+    inserted = false;
+    await discardOptimizationLog(admin, userId, logId);
+  };
+
   try {
     const auth = await requireUser(req);
     if ('error' in auth) return auth.error;
+    admin = auth.admin;
+    userId = auth.user.id;
 
     const burst = await consumeSharedLimit(`optimize:${auth.user.id}`, OPTIMIZE_USER_LIMIT, OPTIMIZE_WINDOW_MS);
     if (!burst.ok) return tooManyRequests(burst.retryAfter);
@@ -84,7 +99,9 @@ export async function POST(req: NextRequest) {
     const version = (body.version === 'v1' || body.version === 'v2' ? body.version : 'v2') as OptimizeVersion;
 
     if (sessionId) {
-      const { error } = await auth.admin.from('optimization_logs').insert({
+      const { data, error } = await auth.admin
+        .from('optimization_logs')
+        .insert({
           session_id: sessionId,
           user_id: auth.user.id,
           mode,
@@ -95,8 +112,14 @@ export async function POST(req: NextRequest) {
           original_prompt: prompt,
           optimized_length: 0,
           explanation_length: 0,
-        });
-        if (error) console.error('Failed to insert optimization log:', error);
+        })
+        .select('id')
+        .maybeSingle();
+      if (error || !data?.id) console.error('Failed to insert optimization log:', error);
+      else {
+        inserted = true;
+        logId = data.id;
+      }
     }
 
     const { text } = await generateText({
@@ -104,11 +127,12 @@ export async function POST(req: NextRequest) {
       system,
       prompt,
       maxOutputTokens: 8192,
+      abortSignal: req.signal,
     });
 
     const { optimizedText, explanation, changes } = splitOptimizedOutput(text);
 
-    if (sessionId) {
+    if (inserted) {
       const { error } = await auth.admin
         .from('optimization_logs')
         .update({
@@ -118,9 +142,10 @@ export async function POST(req: NextRequest) {
           explanation,
           changes,
         })
-        .eq('session_id', sessionId)
+        .eq('id', logId)
         .eq('user_id', auth.user.id);
       if (error) console.error('Failed to update optimization log:', error);
+      inserted = false;
     }
 
     return Response.json({
@@ -132,6 +157,7 @@ export async function POST(req: NextRequest) {
       model: modelId,
     });
   } catch (err) {
+    await dropLog();
     console.error('[api/optimize-sync]', err);
     return Response.json({ error: 'Failed to optimize prompt' }, { status: 500 });
   }

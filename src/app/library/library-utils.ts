@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { BookOpen, Cpu, FolderOpen, Globe, Layers, Sparkles } from 'lucide-react';
 
-import { estimateTokenCount, formatRelativeTime, modeDisplayLabel, normalizeAppMode } from '@/lib/modeStyles';
+import { estimateTokenCount, formatRelativeTime, modeDisplayLabel, normalizeAppMode, promptText } from '@/lib/modeStyles';
 import type { Mode } from '@/lib/types';
 
 export interface SavedPrompt {
@@ -56,16 +56,16 @@ export function collectionDescription(name: string, items: SavedPrompt[]) {
 }
 
 export function promptCardTitle(prompt: SavedPrompt, collectionName: string) {
-  const title = prompt.title.trim();
+  const title = promptText(prompt.title).trim();
   const repeatsCollection = title.toLowerCase() === collectionName.trim().toLowerCase();
   if (title && !repeatsCollection) return title;
-  const oneLine = prompt.original_prompt.replace(/\s+/g, ' ').trim();
+  const oneLine = promptText(prompt.original_prompt).replace(/\s+/g, ' ').trim();
   if (oneLine.length <= 64) return oneLine;
   return `${oneLine.slice(0, 63).trim()}…`;
 }
 
-export function promptSnippet(text: string, max = 120) {
-  const flat = text.replace(/\s+/g, ' ').trim();
+export function promptSnippet(text: string | null | undefined, max = 120) {
+  const flat = promptText(text).replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat;
   return `${flat.slice(0, max - 1).trim()}…`;
 }
@@ -104,8 +104,8 @@ export function openSavedInWorkspace(prompt: SavedPrompt) {
   window.sessionStorage.setItem(
     'pp_open_saved',
     JSON.stringify({
-      original_prompt: prompt.original_prompt,
-      optimized_prompt: prompt.optimized_prompt,
+      original_prompt: promptText(prompt.original_prompt),
+      optimized_prompt: promptText(prompt.optimized_prompt),
       explanation: prompt.explanation ?? '',
       mode: toAppMode(prompt.mode),
       provider: prompt.provider?.trim() || 'google',
@@ -118,7 +118,7 @@ export function stashReoptimize(prompt: SavedPrompt) {
   window.sessionStorage.setItem(
     'pp_reoptimize',
     JSON.stringify({
-      text: prompt.original_prompt,
+      text: promptText(prompt.original_prompt),
       mode: toAppMode(prompt.mode),
     }),
   );

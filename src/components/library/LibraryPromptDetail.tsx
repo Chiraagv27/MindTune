@@ -29,7 +29,7 @@ export function LibraryPromptDetail({ prompt, collectionName, onClose, onDelete 
   const title = promptCardTitle(prompt, collectionName);
 
   const copyOptimized = async () => {
-    await navigator.clipboard.writeText(prompt.optimized_prompt);
+    await navigator.clipboard.writeText(prompt.optimized_prompt ?? '');
     setCopied(true);
     window.setTimeout(() => setCopied(false), 900);
   };
@@ -64,7 +64,7 @@ export function LibraryPromptDetail({ prompt, collectionName, onClose, onDelete 
         </div>
 
         <div className="library-detail-body">
-          <OutputCard title="Optimized prompt" text={prompt.optimized_prompt} variant="code" embedded />
+          <OutputCard title="Optimized prompt" text={prompt.optimized_prompt ?? ''} variant="code" embedded />
           {prompt.explanation?.trim() ? (
             <div className="mt-4">
               <OutputCard title="Explanation" text={prompt.explanation} variant="prose" embedded />
@@ -75,7 +75,7 @@ export function LibraryPromptDetail({ prompt, collectionName, onClose, onDelete 
               Original prompt
             </summary>
             <p className="mt-2 whitespace-pre-wrap rounded-xl border border-zinc-800 bg-zinc-950/50 p-4 text-sm leading-7 text-zinc-400">
-              {prompt.original_prompt}
+              {prompt.original_prompt ?? ''}
             </p>
           </details>
         </div>

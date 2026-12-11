@@ -53,6 +53,7 @@ type ModeWorkspaceSnapshot = {
   sessionId: string;
   usedProvider: ProviderId | string;
   usedModel: string;
+  error: string | null;
 };
 
 function workspaceHasContent(snapshot: ModeWorkspaceSnapshot): boolean {
@@ -249,6 +250,7 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
       sessionId,
       usedProvider: usedProvider ?? provider,
       usedModel: usedModel ?? '',
+      error,
     };
   }, [
       promptLoad,
@@ -261,6 +263,7 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
     sessionId,
     usedProvider,
     usedModel,
+    error,
   ]);
 
   const restoreModeWorkspace = useCallback(
@@ -277,6 +280,7 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
           sessionId: snapshot.sessionId,
           provider: (String(snapshot.usedProvider || snapshot.provider).trim() || 'google') as ProviderId,
           model: snapshot.usedModel,
+          error: snapshot.error,
         });
       } else {
         reset();
@@ -319,8 +323,9 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
     async (item: HistoryItem) => {
       clearModeWorkspaces();
       setHideEmptyResultShell(false);
-      setPromptLoad({ text: item.original_prompt, key: Date.now() });
-      setTunedOriginal(item.original_prompt);
+      const original = item.original_prompt ?? '';
+      setPromptLoad({ text: original, key: Date.now() });
+      setTunedOriginal(original);
       setMode(normalizeAppMode(item.mode));
       setProvider((item.provider?.trim() || 'google') as ProviderId);
 
@@ -478,6 +483,7 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
             userId={userId}
             usedProvider={usedProvider}
             hideEmptyShell={hideEmptyResultShell}
+            tuneFailed={Boolean(error)}
           />
         </div>
           </div>

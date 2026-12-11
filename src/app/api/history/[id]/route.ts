@@ -21,44 +21,20 @@ export async function DELETE(req: NextRequest, context: RouteParams) {
     const limited = rateLimit(`history-delete:${auth.user.id}:${clientIp(req)}`, 30, 10 * 60 * 1000);
     if (!limited.ok) return tooManyRequests(limited.retryAfter);
 
-    const { data: target, error: targetErr } = await auth.admin
-      .from('optimization_logs')
-      .select('id, original_prompt, optimized_prompt, mode, provider')
-      .eq('id', id)
-      .eq('user_id', auth.user.id)
-      .maybeSingle();
-
-    if (targetErr) {
-      console.error('[api/history/[id]] target lookup', targetErr);
-      return NextResponse.json({ error: 'Could not delete that run.' }, { status: 500 });
-    }
-
-    if (!target) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    }
-
-    const { error } = await auth.admin
+    const { data: removed, error } = await auth.admin
       .from('optimization_logs')
       .delete()
       .eq('id', id)
-      .eq('user_id', auth.user.id);
+      .eq('user_id', auth.user.id)
+      .select('id');
 
     if (error) {
       console.error('[api/history/[id]]', error);
       return NextResponse.json({ error: 'Could not delete that run.' }, { status: 500 });
     }
 
-    const { error: libraryDeleteError } = await auth.admin
-      .from('pp_saved_prompts')
-      .delete()
-      .eq('user_id', auth.user.id)
-      .eq('original_prompt', target.original_prompt)
-      .eq('optimized_prompt', target.optimized_prompt)
-      .eq('mode', target.mode)
-      .eq('provider', target.provider ?? 'google');
-
-    if (libraryDeleteError) {
-      console.error('[api/history/[id]] library cleanup', libraryDeleteError);
+    if (!removed?.length) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
     return NextResponse.json({ ok: true });
