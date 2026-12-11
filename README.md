@@ -262,23 +262,33 @@ Create the `production` environment if it does not exist (Settings, Environments
 
 | Name | Kind | Value |
 |---|---|---|
-| `SUPABASE_ACCESS_TOKEN` | Secret | Supabase account access token ([dashboard](https://supabase.com/dashboard/account/tokens)) |
+| `SUPABASE_POOLER_HOST` | Variable | Session pooler hostname only, with no port. Copy the host from the project's **Session pooler** connection string (port 5432), for example `aws-0-ap-southeast-1.pooler.supabase.com`. |
 | `SUPABASE_DB_PASSWORD` | Secret | Database password for the hosted project |
-| `SUPABASE_PROJECT_REF` | Variable | `ktugdxgckxjcjgkwvkwf` |
 
-A secret named `SUPABASE_PROJECT_REF` also works if the variable is unset. Keep all three on the `production` environment so pull request workflows cannot read them.
+Keep both on the `production` environment so pull request workflows cannot read them.
 
-If any of them is missing, the job still exits successfully. It writes a warning on the run and a job summary that names the missing values. It does not touch the database. Add the values and re-run **Deploy database**.
+GitHub-hosted runners are IPv4-only. `db.ktugdxgckxjcjgkwvkwf.supabase.co` is IPv6-only, so the job does not use that host and does not call `supabase link`. It connects as `postgres.ktugdxgckxjcjgkwvkwf` through `SUPABASE_POOLER_HOST` on port **5432** (session mode). Port 6543 is the transaction pooler and is not used. Before the password is placed in a URL, the host must end in `.pooler.supabase.com`. Any other value skips the job.
 
-When the values are present, the job links the project, runs `supabase db push --dry-run`, and only then runs `supabase db push`. Neither command uses `--include-all`.
+If `SUPABASE_POOLER_HOST` or `SUPABASE_DB_PASSWORD` is missing, the job still exits successfully. It writes a warning on the run and a job summary that names the missing values. It does not touch the database. Add the values and re-run **Deploy database**.
 
-`supabase link` plus `supabase db push --remote` applies only versions that are not already in `supabase_migrations.schema_migrations`. Files already recorded are skipped, even if the SQL in git has been edited since.
+When both are present, the job runs `supabase db push --dry-run --db-url ...` and only then `supabase db push --db-url ...`. Neither command uses `--include-all`.
+
+`supabase db push --db-url` applies only versions that are not already in `supabase_migrations.schema_migrations`. Files already recorded are skipped, even if the SQL in git has been edited since.
 
 Migrations in this repo were originally applied by running SQL in the dashboard, not by the CLI. History on the hosted project has to list every version that is already live before the first automatic push. If it does not, the push tries that file and stops on the first statement that collides with an object that already exists. Repair from the oldest missing version upward:
 
+The values above live on the GitHub `production` environment. A local repair has to set them in the shell first. The host is the session pooler hostname only, and it must end in `.pooler.supabase.com`. `read -rs` takes the password without printing it.
+
 ```bash
-supabase migration repair --status applied <version> --remote
+export SUPABASE_POOLER_HOST='aws-0-ap-southeast-1.pooler.supabase.com'
+read -rs SUPABASE_DB_PASSWORD
+export SUPABASE_DB_PASSWORD
+# Same encoding as Deploy database. A raw # or / in the password makes the URL invalid.
+encoded_password="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe=""))')"
+supabase migration repair --status applied <version> --db-url "postgresql://postgres.ktugdxgckxjcjgkwvkwf:${encoded_password}@${SUPABASE_POOLER_HOST}:5432/postgres"
 ```
+
+The URL must use that encoded value. Pasting the raw password in its place fails when the password contains `#` or `/`. Use the session pooler on port 5432. `--remote` uses `db.ktugdxgckxjcjgkwvkwf.supabase.co`, which is IPv6-only.
 
 Mark a version applied only when that SQL is already on the hosted database, and only after every older version is applied or repaired the same way. Do not repair a version that still needs to run. Do not record a newer version while an older one is still missing from the history table.
 
