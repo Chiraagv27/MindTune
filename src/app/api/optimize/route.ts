@@ -7,7 +7,9 @@ import { getLanguageModel, resolveModelList, hasServerKey } from '@/lib/provider
 import { aiTelemetry, usageTokens } from '@/lib/server/aiTelemetry';
 import { recordAiUsage } from '@/lib/server/aiSpend';
 import { logEvent } from '@/lib/server/log';
+import { tryEnqueueOptimize } from '@/lib/server/optimizeJobs';
 import { cachedTextStream, lookupOptimizationCache, rememberOptimization } from '@/lib/server/optimizeCache';
+import { shouldQueueOptimization } from '@/lib/server/queues';
 import { reportServerError } from '@/lib/sentry/report';
 import { requestIdFrom, withLoggedRoute } from '@/lib/server/withLoggedRoute';
 import {
@@ -165,6 +167,28 @@ async function postOptimize(req: NextRequest) {
         if (error) {
           console.error('Failed to insert optimization log:', error);
         }
+    }
+
+    if (shouldQueueOptimization(prompt.length)) {
+      const jobId = crypto.randomUUID();
+      const queued = await tryEnqueueOptimize({
+        jobId,
+        userId: auth.user.id,
+        prompt,
+        mode,
+        provider,
+        model: modelId,
+        apiKey,
+        sessionId,
+        version,
+      });
+      if (queued) {
+        logEvent('info', 'optimize.queued', { provider, model: modelId, promptLength: prompt.length });
+        return Response.json(
+          { jobId, status: 'queued' },
+          { status: 202, headers: { 'Retry-After': '2' } },
+        );
+      }
     }
 
     const requestId = requestIdFrom(req);

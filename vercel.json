@@ -1,4 +1,12 @@
 {
+  "functions": {
+    "src/app/api/queues/optimize/route.ts": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "mindtune-optimize" }]
+    },
+    "src/app/api/queues/ingest/route.ts": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "mindtune-ingest" }]
+    }
+  },
   "headers": [
     {
       "source": "/_next/static/(.*)",

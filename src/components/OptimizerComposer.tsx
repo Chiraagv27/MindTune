@@ -30,6 +30,7 @@ interface OptimizerComposerProps {
   usedModel?: string;
   promptLoad?: PromptLoadRequest | null;
   error: string | null;
+  pendingNote: string | null;
   shouldShowKeyHint: boolean;
   onTune: (prompt: string) => void;
   onReset: () => void;
@@ -47,6 +48,7 @@ function OptimizerComposerEditor({
   usedModel,
   initialPrompt,
   error,
+  pendingNote,
   shouldShowKeyHint,
   onTune,
   onReset,
@@ -138,6 +140,15 @@ function OptimizerComposerEditor({
           </div>
         ) : null}
       </div>
+
+      {pendingNote ? (
+        <p
+          role="status"
+          className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-300"
+        >
+          {pendingNote}
+        </p>
+      ) : null}
 
       {error ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">

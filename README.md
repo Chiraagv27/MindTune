@@ -152,6 +152,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+Sentry, Upstash, and Vercel Queues are optional. With nothing set, the app still runs. See [docs/OPERATIONS.md](docs/OPERATIONS.md) for the accounts, the env vars for Production, Preview, and Development, and the uptime and spend alerts.
+
 ---
 
 ## Project Structure

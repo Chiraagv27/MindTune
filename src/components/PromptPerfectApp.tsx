@@ -186,6 +186,7 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
     model: usedModel,
     isLoading,
     error,
+    pendingNote,
     optimize,
     reset,
     loadSession,
@@ -454,6 +455,7 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
           usedModel={usedModel}
           promptLoad={promptLoad}
           error={error}
+          pendingNote={pendingNote}
           shouldShowKeyHint={shouldShowKeyHint}
           onTune={runTune}
           onReset={() => {

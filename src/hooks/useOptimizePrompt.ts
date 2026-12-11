@@ -11,6 +11,7 @@ import { createThrottle } from '@/lib/throttle';
 import {
   postOptimizeStream,
   postOptimizeSync,
+  OPTIMIZE_PENDING_NOTE,
   readUint8Stream,
 } from '@/lib/client/optimizeApi';
 import { extractStreamError } from '@/lib/server/streamError';
@@ -27,6 +28,7 @@ interface OptimizeState {
   model: string;
   isLoading: boolean;
   error: string | null;
+  pendingNote: string | null;
 }
 
 const DEFAULT_PROVIDER: ProviderId = 'google';
@@ -46,6 +48,7 @@ function initialState(): OptimizeState {
     model: '',
     isLoading: false,
     error: null,
+    pendingNote: null,
   };
 }
 
@@ -88,6 +91,7 @@ export function useOptimizePrompt() {
         model: '',
         isLoading: true,
         error: null,
+        pendingNote: null,
       }));
 
       try {
@@ -102,6 +106,10 @@ export function useOptimizePrompt() {
             apiKey: args.apiKey,
             model: args.model,
             signal: controller.signal,
+            onPending: () => {
+              if (controller.signal.aborted) return;
+              setState((s) => ({ ...s, pendingNote: OPTIMIZE_PENDING_NOTE }));
+            },
           });
 
           setState((s) => ({
@@ -113,6 +121,7 @@ export function useOptimizePrompt() {
             provider: data.provider ?? s.provider,
             model: data.model ?? '',
             isLoading: false,
+            pendingNote: null,
           }));
 
           return;
@@ -128,6 +137,10 @@ export function useOptimizePrompt() {
           apiKey: args.apiKey,
           model: args.model,
           signal: controller.signal,
+          onPending: () => {
+            if (controller.signal.aborted) return;
+            setState((s) => ({ ...s, pendingNote: OPTIMIZE_PENDING_NOTE }));
+          },
         });
 
         let buffer = '';
@@ -175,6 +188,7 @@ export function useOptimizePrompt() {
             ...s,
             isLoading: false,
             error: streamError,
+            pendingNote: null,
           }));
           return;
         }
@@ -187,6 +201,7 @@ export function useOptimizePrompt() {
           optimizedText,
           explanation,
           changes,
+          pendingNote: null,
         }));
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -197,6 +212,7 @@ export function useOptimizePrompt() {
           ...s,
           isLoading: false,
           error: message + hint,
+          pendingNote: null,
         }));
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
@@ -224,6 +240,7 @@ export function useOptimizePrompt() {
       model: data.model,
       isLoading: false,
       error: null,
+      pendingNote: null,
     }));
   }, []);
 
