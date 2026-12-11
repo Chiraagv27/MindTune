@@ -236,41 +236,53 @@ Database migrations are not part of the Vercel build. They run in GitHub Actions
 
 ## CI/CD
 
-Two GitHub Actions workflows live in `.github/workflows/`. Dependabot (`.github/dependabot.yml`) opens weekly update pull requests for npm and GitHub Actions.
+GitHub Actions workflows live in `.github/workflows/`. Dependabot (`.github/dependabot.yml`) opens weekly update pull requests for npm and GitHub Actions.
 
-### Pull requests and pushes to `main`
+### When CI runs
 
-`CI` installs with `npm ci` from `package-lock.json`, restores the npm cache and the Next.js build cache, then runs lint, `tsc --noEmit`, `npm test`, and `npm run build`. A second job starts a local Supabase Postgres and replays `supabase/migrations` from scratch (`supabase db start`, then `supabase db reset --no-seed`). A migration that Postgres rejects fails the pull request. The build uses dummy public env values and does not need real API keys.
+`CI` runs on every pull request and on every push to `main`. `CI branch` runs on a push to any other branch.
 
-A newer commit on the same branch cancels the CI run it replaces.
+A push to a branch that already has an open pull request does not run the checks twice. `CI branch` waits up to 40 seconds for a pull request opened from that push, then skips lint, tests, and the migration replay when one exists. The pull request run is the one that counts. A push to a branch that still has no pull request runs those checks itself. Fork pull requests run `CI` from the `pull_request` event.
+
+A newer commit on the same branch cancels the CI run it replaces. Cancelling a pull request run does not cancel a database deploy, and a database deploy does not cancel one that is already applying SQL.
+
+`CI` installs with `npm ci` from `package-lock.json`, restores the npm cache and the Next.js build cache, then runs lint, `npm run typecheck`, `npm test`, and `npm run build`. `npm run typecheck` is `tsc --noEmit` across the app and `__tests__`. `next build` does not typecheck test files, so a test-only type error has to fail this step. A second job starts a local Supabase Postgres and replays `supabase/migrations` from scratch (`supabase db start`, then `supabase db reset --no-seed`). A migration that Postgres rejects fails the pull request. The build uses dummy public env values and does not need real API keys.
 
 ### Production database
 
-`Deploy database` runs on every push to `main`, in parallel with the Vercel production deployment. It does not deploy the Next.js app.
+`Deploy database` is a job in `CI`. It runs only after lint, typecheck, test, build, and the migration replay have succeeded, and only on a push to `main`. It does not deploy the Next.js app.
 
-Migrations run alongside the Vercel build, not behind a gate in front of it. Vercel starts as soon as `main` moves, and turning that off would drop the Git integration. `supabase db push` is usually finished while Vercel is still building, so the schema often lands first. That is not a guarantee. Each change has to survive both orders: if Vercel deploys first, the new app must still work with the old schema; if the migration runs first, the app already in production must still work with the new schema.
+Vercel does not wait for that job. Vercel starts as soon as `main` moves, and turning that off would drop the Git integration. `supabase db push` is usually finished while Vercel is still building, so the schema often lands first. That is not a guarantee. Each change has to survive both orders: if Vercel deploys first, the new app must still work with the old schema; if the migration runs first, the app already in production must still work with the new schema.
 
 The job is in a GitHub Environment named `production`. Add required reviewers there if a person should approve before SQL runs. Vercel will not wait for that approval. Until someone approves, the new app can be live while the migration is still pending.
 
-If `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, or `SUPABASE_PROJECT_REF` is missing, the job exits successfully and writes a notice. It does not touch the database. Add the values and re-run **Deploy database**.
+### One-time setup
+
+Create the `production` environment if it does not exist (Settings, Environments, production). Add:
 
 | Name | Kind | Value |
 |---|---|---|
 | `SUPABASE_ACCESS_TOKEN` | Secret | Supabase account access token ([dashboard](https://supabase.com/dashboard/account/tokens)) |
 | `SUPABASE_DB_PASSWORD` | Secret | Database password for the hosted project |
-| `SUPABASE_PROJECT_REF` | Variable, or a secret with the same name | `ktugdxgckxjcjgkwvkwf` |
+| `SUPABASE_PROJECT_REF` | Variable | `ktugdxgckxjcjgkwvkwf` |
 
-Put them on the `production` environment (Settings → Environments → production) so pull request workflows cannot read them.
+A secret named `SUPABASE_PROJECT_REF` also works if the variable is unset. Keep all three on the `production` environment so pull request workflows cannot read them.
 
-`supabase link` plus `supabase db push --remote` applies only versions that are not already in `supabase_migrations.schema_migrations`. Files already recorded are skipped, even if the SQL in git has been edited since. The first run creates that history table if needed.
+If any of them is missing, the job still exits successfully. It writes a warning on the run and a job summary that names the missing values. It does not touch the database. Add the values and re-run **Deploy database**.
 
-Migrations in this repo were originally applied by running SQL in the dashboard, not by the CLI. If the history table is empty, the first push tries every file from the start and stops on the first statement that collides with an object that already exists. `20261204000000_comprehensive_security_fixes.sql` is included in that pending list, because pull request #7 left it as a manual SQL step and nothing in git records it as applied. It runs on the first push only after every earlier version is already recorded or applies cleanly. If an earlier file fails, repair history from the oldest version upward:
+When the values are present, the job links the project, runs `supabase db push --dry-run`, and only then runs `supabase db push`. Neither command uses `--include-all`.
+
+`supabase link` plus `supabase db push --remote` applies only versions that are not already in `supabase_migrations.schema_migrations`. Files already recorded are skipped, even if the SQL in git has been edited since.
+
+Migrations in this repo were originally applied by running SQL in the dashboard, not by the CLI. History on the hosted project has to list every version that is already live before the first automatic push. If it does not, the push tries that file and stops on the first statement that collides with an object that already exists. Repair from the oldest missing version upward:
 
 ```bash
 supabase migration repair --status applied <version> --remote
 ```
 
 Mark a version applied only when that SQL is already on the hosted database, and only after every older version is applied or repaired the same way. Do not repair a version that still needs to run. Do not record a newer version while an older one is still missing from the history table.
+
+`20250404120000_sync_personal_info_email_on_auth_update.sql` was never applied. It is now `20261204120000_sync_personal_info_email_on_auth_update.sql`, which sorts after the versions already recorded. Do not mark `20250404120000` as applied.
 
 The deploy workflow does not pass `--include-all`. If a newer version is recorded first, the next `supabase db push` stops and asks for that flag instead of applying the older file. That is intentional. `--include-all` would run every out-of-order file, including ones that undo a later change. `20261202140000_rate_limit_and_username.sql` grants `anon` execute on `username_is_taken`, and `20261204000000_comprehensive_security_fixes.sql` revokes it. Recording the December 4 file as applied and then replaying the December 2 file would restore anonymous execute, and the revoke would not run again.
 
@@ -280,11 +292,11 @@ The deploy workflow does not pass `--include-all`. If a newer version is recorde
 
 After this pull request's checks have run once:
 
-1. Open Settings → Branches → Add a classic rule, or Settings → Rules → Rulesets, for `main`.
+1. Open Settings, Branches, Add a classic rule, or Settings, Rules, Rulesets, for `main`.
 2. Require a pull request before merging.
 3. Require status checks to pass. Add **Lint, typecheck, test, and build** and **Replay migrations**.
 4. Also require the Vercel preview check that already appears on pull requests, so a red preview cannot merge.
-5. Under Settings → Environments, open `production` (the first deploy run creates it if you have not) and add required reviewers.
+5. Under Settings, Environments, open `production` (the first deploy run creates it if you have not) and add required reviewers.
 
 ---
 

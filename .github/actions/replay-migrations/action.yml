@@ -1,0 +1,24 @@
+name: Replay migrations
+description: Apply supabase/migrations on a new local database, then again from scratch.
+
+runs:
+  using: composite
+  steps:
+    - name: Reserve local Supabase ports
+      shell: bash
+      run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
+    - name: Setup Supabase CLI
+      uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+      with:
+        version: 3.6.0
+
+    # `db start` applies migrations on a new database. `db reset` drops that
+    # database and applies every file in supabase/migrations again.
+    - name: Start local Postgres
+      shell: bash
+      run: supabase db start
+
+    - name: Replay migrations from scratch
+      shell: bash
+      run: supabase db reset --no-seed
