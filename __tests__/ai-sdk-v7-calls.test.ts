@@ -1,4 +1,11 @@
-import type { LanguageModelV4, LanguageModelV4CallOptions } from '@ai-sdk/provider';
+import type {
+  LanguageModelV4,
+  LanguageModelV4CallOptions,
+  LanguageModelV4FinishReason,
+  LanguageModelV4GenerateResult,
+  LanguageModelV4StreamPart,
+  LanguageModelV4Usage,
+} from '@ai-sdk/provider';
 import { generateText, streamText } from 'ai';
 import { describe, expect, it } from 'vitest';
 
@@ -8,7 +15,9 @@ const INSTRUCTIONS = 'You rewrite prompts. Do not invent secrets.';
 const USER_PROMPT = 'make this clearer';
 const GENERATED = 'Rewrite the request so the goal, audience, and constraints are explicit.';
 
-function usage() {
+const finishReason: LanguageModelV4FinishReason = { unified: 'stop', raw: undefined };
+
+function usage(): LanguageModelV4Usage {
   return {
     inputTokens: { total: 11, noCache: 11, cacheRead: 0, cacheWrite: 0 },
     outputTokens: { total: 7, text: 7, reasoning: 0 },
@@ -21,11 +30,11 @@ function mockModel(seen: LanguageModelV4CallOptions[]): LanguageModelV4 {
     provider: 'mock',
     modelId: 'mock-model',
     supportedUrls: {},
-    async doGenerate(options) {
+    async doGenerate(options): Promise<LanguageModelV4GenerateResult> {
       seen.push(options);
       return {
         content: [{ type: 'text', text: GENERATED }],
-        finishReason: 'stop',
+        finishReason,
         usage: usage(),
         warnings: [],
       };
@@ -33,14 +42,14 @@ function mockModel(seen: LanguageModelV4CallOptions[]): LanguageModelV4 {
     async doStream(options) {
       seen.push(options);
       return {
-        stream: new ReadableStream({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
           start(controller) {
             controller.enqueue({ type: 'text-start', id: 't1' });
             controller.enqueue({ type: 'text-delta', id: 't1', delta: GENERATED });
             controller.enqueue({ type: 'text-end', id: 't1' });
             controller.enqueue({
               type: 'finish',
-              finishReason: 'stop',
+              finishReason,
               usage: usage(),
             });
             controller.close();
