@@ -17,7 +17,7 @@
     "@ai-sdk/groq": "^3.0.24",
     "@ai-sdk/openai": "^3.0.33",
     "@supabase/supabase-js": "^2.97.0",
-    "ai": "^6.0.85",
+    "ai": "^7.1.1",
     "lucide-react": "^0.563.0",
     "nanoid": "6.0.2",
     "next": "16.4.6",
