@@ -248,7 +248,7 @@ A newer commit on the same branch cancels the CI run it replaces.
 
 `Deploy database` runs on every push to `main`, in parallel with the Vercel production deployment. It does not deploy the Next.js app.
 
-Migrations run alongside the Vercel build, not behind a gate in front of it. Vercel starts as soon as `main` moves, and turning that off would drop the Git integration. `supabase db push` is usually finished while Vercel is still building, so the schema often lands first. That is not a guarantee. Ship schema changes so the current production app still works if the new deployment goes live first, and so the new app still works if the migration lands first.
+Migrations run alongside the Vercel build, not behind a gate in front of it. Vercel starts as soon as `main` moves, and turning that off would drop the Git integration. `supabase db push` is usually finished while Vercel is still building, so the schema often lands first. That is not a guarantee. Each change has to survive both orders: if Vercel deploys first, the new app must still work with the old schema; if the migration runs first, the app already in production must still work with the new schema.
 
 The job is in a GitHub Environment named `production`. Add required reviewers there if a person should approve before SQL runs. Vercel will not wait for that approval. Until someone approves, the new app can be live while the migration is still pending.
 
@@ -264,13 +264,15 @@ Put them on the `production` environment (Settings → Environments → producti
 
 `supabase link` plus `supabase db push --remote` applies only versions that are not already in `supabase_migrations.schema_migrations`. Files already recorded are skipped, even if the SQL in git has been edited since. The first run creates that history table if needed.
 
-Migrations in this repo were originally applied by running SQL in the dashboard, not by the CLI. If the history table is empty, the first push tries every file from the start and stops on the first statement that collides with an object that already exists. `20261204000000_comprehensive_security_fixes.sql` is included in that pending list, because pull request #7 left it as a manual SQL step and nothing in git records it as applied. It runs on the first push only after every earlier version is already recorded or applies cleanly. If an earlier file fails, mark the versions whose SQL already ran, then re-run:
+Migrations in this repo were originally applied by running SQL in the dashboard, not by the CLI. If the history table is empty, the first push tries every file from the start and stops on the first statement that collides with an object that already exists. `20261204000000_comprehensive_security_fixes.sql` is included in that pending list, because pull request #7 left it as a manual SQL step and nothing in git records it as applied. It runs on the first push only after every earlier version is already recorded or applies cleanly. If an earlier file fails, repair history from the oldest version upward:
 
 ```bash
 supabase migration repair --status applied <version> --remote
 ```
 
-Do that only for versions you have confirmed are already on the hosted database. Do not repair a version that still needs to run.
+Mark a version applied only when that SQL is already on the hosted database, and only after every older version is applied or repaired the same way. Do not repair a version that still needs to run. Do not record a newer version while an older one is still missing from the history table.
+
+The deploy workflow does not pass `--include-all`. If a newer version is recorded first, the next `supabase db push` stops and asks for that flag instead of applying the older file. That is intentional. `--include-all` would run every out-of-order file, including ones that undo a later change. `20261202140000_rate_limit_and_username.sql` grants `anon` execute on `username_is_taken`, and `20261204000000_comprehensive_security_fixes.sql` revokes it. Recording the December 4 file as applied and then replaying the December 2 file would restore anonymous execute, and the revoke would not run again.
 
 `supabase/config.jsonc` is for local replay and CI. Do not run `supabase config push` against the hosted project.
 

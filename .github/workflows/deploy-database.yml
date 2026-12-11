@@ -61,4 +61,7 @@ jobs:
           fi
 
           supabase link "${SUPABASE_PROJECT_REF}" --yes
+          # No --include-all. If a newer version is recorded while an older
+          # file is still missing, this push fails instead of replaying every
+          # out-of-order migration (that replay can undo a later revoke).
           supabase db push --remote --yes --skip-vault --password "${SUPABASE_DB_PASSWORD}"
