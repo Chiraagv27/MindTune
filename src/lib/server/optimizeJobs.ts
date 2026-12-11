@@ -240,10 +240,10 @@ export async function processOptimizeJob(jobId: string) {
   );
   const { text, usage } = await generateText({
     model,
-    system: getModeSystemPrompt(payload.mode),
+    instructions: getModeSystemPrompt(payload.mode),
     prompt: payload.prompt,
     maxOutputTokens: 8192,
-    experimental_telemetry: aiTelemetry('optimize-job', {
+    ...aiTelemetry('optimize-job', {
       provider: payload.provider,
       model: payload.model,
       mode: payload.mode,

@@ -85,7 +85,7 @@ async function postOptimizeSync(req: NextRequest) {
       );
     }
 
-    const system = getModeSystemPrompt(mode);
+    const instructions = getModeSystemPrompt(mode);
     const modelIds = resolveModelList({ provider, model: modelOverride ?? '', apiKey });
     const modelId = resolveModelId(modelIds, modelOverride);
     const model = getLanguageModel({ provider, model: modelId, apiKey }, modelId);
@@ -192,10 +192,10 @@ async function postOptimizeSync(req: NextRequest) {
     const started = Date.now();
     const { text, usage } = await generateText({
       model,
-      system,
+      instructions,
       prompt,
       maxOutputTokens: 8192,
-      experimental_telemetry: aiTelemetry('optimize-sync', { provider, model: modelId, mode }),
+      ...aiTelemetry('optimize-sync', { provider, model: modelId, mode }),
     });
     const tokens = usageTokens(usage);
     logEvent('info', 'ai.call', {

@@ -1,4 +1,4 @@
-import { google, createGoogleGenerativeAI } from '@ai-sdk/google';
+import { google, createGoogle } from '@ai-sdk/google';
 import { openai, createOpenAI } from '@ai-sdk/openai';
 import { anthropic, createAnthropic } from '@ai-sdk/anthropic';
 import { groq, createGroq } from '@ai-sdk/groq';
@@ -33,7 +33,7 @@ function getProviderInstance(provider: ProviderId, apiKey?: string) {
     case 'google': {
       const effectiveKey = key || process.env.GOOGLE_API_KEY;
       if (!effectiveKey) return google;
-      return createGoogleGenerativeAI({ apiKey: effectiveKey });
+      return createGoogle({ apiKey: effectiveKey });
     }
     case 'openai': {
       const effectiveKey = key || process.env.OPENAI_API_KEY;

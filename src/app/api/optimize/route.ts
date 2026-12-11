@@ -93,7 +93,7 @@ async function postOptimize(req: NextRequest) {
       );
     }
 
-    const system = getModeSystemPrompt(mode);
+    const instructions = getModeSystemPrompt(mode);
     const modelIds = resolveModelList({ provider, model: modelOverride ?? '', apiKey });
     const modelId = resolveModelId(modelIds, modelOverride);
     const model = getLanguageModel({ provider, model: modelId, apiKey }, modelId);
@@ -195,10 +195,10 @@ async function postOptimize(req: NextRequest) {
     const started = Date.now();
     const result = streamText({
       model,
-      system,
+      instructions,
       prompt,
       maxOutputTokens: 8192,
-      experimental_telemetry: aiTelemetry('optimize', { provider, model: modelId, mode }),
+      ...aiTelemetry('optimize', { provider, model: modelId, mode }),
       onError: ({ error }) => {
         logEvent('error', 'ai.call', {
           requestId,
@@ -211,7 +211,7 @@ async function postOptimize(req: NextRequest) {
         });
         reportServerError(error, { operation: 'optimize', provider, model: modelId });
       },
-      onFinish: async ({ text, usage }) => {
+      onEnd: async ({ text, usage }) => {
         const tokens = usageTokens(usage);
         logEvent('info', 'ai.call', {
           requestId,
@@ -248,7 +248,7 @@ async function postOptimize(req: NextRequest) {
           .eq('user_id', auth.user.id);
         
         if (error) {
-          console.error('Failed to update optimization log onFinish:', error);
+          console.error('Failed to update optimization log onEnd:', error);
         }
       },
     });

@@ -44,7 +44,7 @@ async function postVerifyKey(req: NextRequest) {
       model: getLanguageModel({ provider, apiKey: apiKey.trim(), model: '' }, modelId),
       prompt: 'Say "ok".',
       maxOutputTokens: 5,
-      experimental_telemetry: aiTelemetry('verify-key', { provider, model: modelId }),
+      ...aiTelemetry('verify-key', { provider, model: modelId }),
     });
     const tokens = usageTokens(usage);
     logEvent('info', 'ai.call', {

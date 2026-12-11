@@ -1,3 +1,5 @@
+import { OpenTelemetry } from '@ai-sdk/otel';
+import { registerTelemetry as registerAiSdkTelemetry } from 'ai';
 import { registerOTel } from '@vercel/otel';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace-base';
 
@@ -5,6 +7,15 @@ import { scrubSpanAttributes } from '@/lib/sentry/scrub';
 import { warnOnce } from '@/lib/warnOnce';
 
 let started = false;
+let aiSdkTelemetryRegistered = false;
+
+function registerAiSdkOpenTelemetry() {
+  if (aiSdkTelemetryRegistered) return;
+  // runtimeContext writes operation, provider, model, and mode onto spans.
+  // Prompt and output recording stay off at each call site.
+  registerAiSdkTelemetry(new OpenTelemetry({ runtimeContext: true }));
+  aiSdkTelemetryRegistered = true;
+}
 
 function scrubbingSpanProcessor(): SpanProcessor {
   return {
@@ -38,10 +49,12 @@ export function registerTelemetry() {
       serviceName: process.env.OTEL_SERVICE_NAME?.trim() || 'mindtune',
       spanProcessors: [scrubbingSpanProcessor(), 'auto'],
     });
+    registerAiSdkOpenTelemetry();
     started = true;
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
     if (/already|registered/i.test(message)) {
+      registerAiSdkOpenTelemetry();
       started = true;
       return;
     }

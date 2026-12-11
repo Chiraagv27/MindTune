@@ -130,7 +130,7 @@ async function postQa(req: NextRequest) {
 
     const model = getLanguageModel({ provider, model: modelId, apiKey }, modelId);
 
-    const system = `You help users understand an optimized AI prompt and the edits that produced it.
+    const instructions = `You help users understand an optimized AI prompt and the edits that produced it.
 Answer clearly and concisely. Use Markdown when it helps (short lists, bold for emphasis).
 If the question is unrelated to the prompt or explanation, politely steer back to clarifying the prompt or the edits.
 Do not invent API keys or instructions that were not present in the optimized prompt unless the user asks for general guidance.`;
@@ -141,10 +141,10 @@ Do not invent API keys or instructions that were not present in the optimized pr
     const started = Date.now();
     const { text, usage } = await generateText({
       model,
-      system,
+      instructions,
       prompt: userContent,
       maxOutputTokens: 2048,
-      experimental_telemetry: aiTelemetry('qa', { provider, model: modelId }),
+      ...aiTelemetry('qa', { provider, model: modelId }),
     });
     const tokens = usageTokens(usage);
     logEvent('info', 'ai.call', {
