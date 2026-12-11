@@ -14,17 +14,20 @@ export const MAX_QA_QUESTION_CHARS = 2_000;
 type Bucket = { count: number; reset: number };
 
 const buckets = new Map<string, Bucket>();
+let nextSweepAt = 0;
+
+function dropExpired(now: number) {
+  if (now < nextSweepAt) return;
+  nextSweepAt = now + 60_000;
+  for (const [bucketKey, bucket] of buckets) {
+    if (now >= bucket.reset) buckets.delete(bucketKey);
+  }
+}
 
 export function clientIp(req: NextRequest): string {
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
   return req.headers.get('x-real-ip')?.trim() || 'unknown';
-}
-
-function dropExpired(now: number) {
-  for (const [bucketKey, bucket] of buckets) {
-    if (now >= bucket.reset) buckets.delete(bucketKey);
-  }
 }
 
 /** Fixed window. Counts requests in this server process. */
