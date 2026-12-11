@@ -4,13 +4,10 @@ import type { NextRequest } from 'next/server';
 import { getLanguageModel, hasServerKey, resolveModelList } from '@/lib/providers';
 import {
   consumeSharedLimit,
-  consumeTokenBudget,
   DAILY_WINDOW_MS,
-  estimateQaTokens,
   MAX_PROMPT_CHARS,
   MAX_QA_QUESTION_CHARS,
   QA_DAILY_LIMIT,
-  QA_DAILY_TOKEN_BUDGET,
   QA_USER_LIMIT,
   QA_WINDOW_MS,
 } from '@/lib/server/rateLimit';
@@ -81,21 +78,6 @@ export async function POST(req: NextRequest) {
       return Response.json(
         { error: `Daily question limit reached. Try again in ${Math.ceil(daily.retryAfter / 3600)} hours.` },
         { status: 429, headers: { 'Retry-After': String(daily.retryAfter) } },
-      );
-    }
-
-    const estimatedTokens = estimateQaTokens(optimizedPrompt.length, question.length);
-    const tokenBudget = await consumeTokenBudget(
-      auth.user.id,
-      'qa-tokens',
-      estimatedTokens,
-      QA_DAILY_TOKEN_BUDGET,
-      DAILY_WINDOW_MS,
-    );
-    if (!tokenBudget.ok) {
-      return Response.json(
-        { error: 'Daily token budget exceeded. Try again tomorrow.' },
-        { status: 429, headers: { 'Retry-After': String(tokenBudget.retryAfter) } },
       );
     }
 
