@@ -278,10 +278,12 @@ When both are present, the job runs `supabase db push --dry-run --db-url ...` an
 Migrations in this repo were originally applied by running SQL in the dashboard, not by the CLI. History on the hosted project has to list every version that is already live before the first automatic push. If it does not, the push tries that file and stops on the first statement that collides with an object that already exists. Repair from the oldest missing version upward:
 
 ```bash
-supabase migration repair --status applied <version> --db-url "postgresql://postgres.ktugdxgckxjcjgkwvkwf:<password>@<SUPABASE_POOLER_HOST>:5432/postgres"
+# Same encoding as Deploy database. A raw # or / in the password makes the URL invalid.
+encoded_password="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe=""))')"
+supabase migration repair --status applied <version> --db-url "postgresql://postgres.ktugdxgckxjcjgkwvkwf:${encoded_password}@${SUPABASE_POOLER_HOST}:5432/postgres"
 ```
 
-Use the session pooler on port 5432. `--remote` uses `db.ktugdxgckxjcjgkwvkwf.supabase.co`, which is IPv6-only.
+The URL must use that encoded value. Pasting the raw password in its place fails when the password contains `#` or `/`. Use the session pooler on port 5432. `--remote` uses `db.ktugdxgckxjcjgkwvkwf.supabase.co`, which is IPv6-only.
 
 Mark a version applied only when that SQL is already on the hosted database, and only after every older version is applied or repaired the same way. Do not repair a version that still needs to run. Do not record a newer version while an older one is still missing from the history table.
 
