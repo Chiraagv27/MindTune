@@ -21,9 +21,16 @@ export function clientIp(req: NextRequest): string {
   return req.headers.get('x-real-ip')?.trim() || 'unknown';
 }
 
+function dropExpired(now: number) {
+  for (const [bucketKey, bucket] of buckets) {
+    if (now >= bucket.reset) buckets.delete(bucketKey);
+  }
+}
+
 /** Fixed window. Counts requests in this server process. */
 export function rateLimit(key: string, limit: number, windowMs: number): { ok: true } | { ok: false; retryAfter: number } {
   const now = Date.now();
+  dropExpired(now);
   const row = buckets.get(key);
   if (!row || now >= row.reset) {
     buckets.set(key, { count: 1, reset: now + windowMs });
