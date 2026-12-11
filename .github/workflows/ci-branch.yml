@@ -1,0 +1,78 @@
+name: CI branch
+
+# Pushes that are not on main. When the branch already has an open pull request,
+# that pull request's CI workflow is the run that counts, so this one does not
+# repeat lint, tests, or the migration replay.
+on:
+  push:
+    branches-ignore:
+      - main
+
+concurrency:
+  group: ci-branch-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  precheck:
+    name: Decide whether this push needs its own CI
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Skip when an open pull request covers this branch
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY%%/*}"
+          if ! count="$(gh api "/repos/${GITHUB_REPOSITORY}/pulls?state=open&head=${owner}:${GITHUB_REF_NAME}&per_page=1" --jq 'length')"; then
+            echo "::warning title=CI branch duplicate check failed::Could not list pull requests. Running checks on this push."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$count" = "0" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "An open pull request already covers ${GITHUB_REF_NAME}. Pull request CI is the run for this commit."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify:
+    name: Branch lint, typecheck, test, and build
+    needs: precheck
+    if: needs.precheck.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-public-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: ci-public-service-role-placeholder
+      NEXT_PUBLIC_SITE_URL: https://mind-tune-red.vercel.app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify
+        uses: ./.github/actions/verify-app
+
+  migrations:
+    name: Branch migration replay
+    needs: precheck
+    if: needs.precheck.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Replay
+        uses: ./.github/actions/replay-migrations
