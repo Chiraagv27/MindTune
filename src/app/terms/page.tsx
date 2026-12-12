@@ -5,19 +5,19 @@ import { TermsAndConditionsContent } from '@/content/TermsAndConditionsContent';
 import { pageMetadata } from '@/lib/seo/metadata';
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Terms and conditions',
-  description: 'Terms of use for MindTune prompt optimization, accounts, and shared links.',
+  title: 'Terms of Service',
+  description: 'Terms of Service for MindTune accounts, prompt optimization, AI output, API keys, and share links.',
   path: '/terms',
 });
 
 export default function TermsPage() {
   return (
     <LegalDocumentLayout
-      title="Terms and conditions"
-      updated="1 December 2026"
+      title="Terms of Service"
+      updated="12 December 2026"
       breadcrumbs={[
         { name: 'Home', href: '/welcome' },
-        { name: 'Terms and conditions', href: '/terms' },
+        { name: 'Terms of Service', href: '/terms' },
       ]}
     >
       <TermsAndConditionsContent />

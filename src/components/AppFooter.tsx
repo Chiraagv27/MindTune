@@ -12,8 +12,8 @@ export function AppFooter() {
           <a href="#" className="hover:text-violet-600 dark:hover:text-violet-300">
             Token Metrics
           </a>
-          <a href="#" className="hover:text-violet-600 dark:hover:text-violet-300">
-            Privacy &amp; Security
+          <a href="/privacy" className="hover:text-violet-600 dark:hover:text-violet-300">
+            Privacy Policy
           </a>
         </nav>
       </div>

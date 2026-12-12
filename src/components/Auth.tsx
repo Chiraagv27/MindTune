@@ -128,7 +128,7 @@ export function Auth({
           return;
         }
         if (!termsAccepted) {
-          setError('Please agree to the Terms & Conditions to continue.');
+          setError('Please agree to the Terms of Service and the Privacy Policy to continue.');
           setLoading(false);
           return;
         }
@@ -348,8 +348,13 @@ export function Auth({
                     <span>
                       I agree to the{' '}
                       <Link href="/terms" className="auth-inline-link underline-offset-2 hover:underline">
-                        Terms &amp; Conditions
+                        Terms of Service
+                      </Link>{' '}
+                      and the{' '}
+                      <Link href="/privacy" className="auth-inline-link underline-offset-2 hover:underline">
+                        Privacy Policy
                       </Link>
+                      .
                     </span>
                   </label>
                 ) : null}
@@ -390,6 +395,17 @@ export function Auth({
                     <GoogleMark />
                     Continue with Google
                   </button>
+                  <p className="mt-3 text-center text-xs leading-relaxed text-zinc-500">
+                    By continuing with Google, you agree to the{' '}
+                    <Link href="/terms" className="auth-inline-link underline-offset-2 hover:underline">
+                      Terms of Service
+                    </Link>{' '}
+                    and the{' '}
+                    <Link href="/privacy" className="auth-inline-link underline-offset-2 hover:underline">
+                      Privacy Policy
+                    </Link>
+                    .
+                  </p>
                 </>
               ) : null}
             </AuthAnimatedPanel>

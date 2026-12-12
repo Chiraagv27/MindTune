@@ -8,244 +8,297 @@ export function PrivacyPolicyContent() {
   return (
     <>
       <p className="lead text-zinc-300">
-        This Privacy Policy explains what information we collect when you use {OPERATOR_NAME}, how we use it, who we
-        share it with, and the choices you have. We wrote it in plain language so you can understand it without a law
-        degree, but it is still a legal document. If anything here conflicts with applicable law, the law wins.
+        This Privacy Policy explains what information {OPERATOR_NAME} collects, how that information is used, which
+        service providers process it, and the choices you have. It is a legal document written in plain language. If a
+        mandatory law conflicts with this policy, that law applies.
       </p>
 
       <h2>1. Who we are</h2>
       <p>
-        {OPERATOR_NAME} is a web application that helps you turn rough ideas into clearer AI prompts. The service is
-        operated by the person you can reach at the email below.
+        {OPERATOR_NAME} is a web application that turns a rough idea into a clearer prompt, together with an explanation
+        and a summary of the edits. The service is operated by the person you can reach at the email address below. The
+        application does not identify a separate company.
       </p>
       <p>
-        Questions about privacy? Email us at{' '}
+        Privacy questions and requests:{' '}
         <a href={`mailto:${CONTACT_EMAIL}`} className="text-sky-400 hover:text-sky-300">
           {CONTACT_EMAIL}
         </a>
         .
       </p>
 
-      <h2>2. What {OPERATOR_NAME} does (and why that matters for privacy)</h2>
-      <p>When you use the product, we typically process:</p>
+      <h2>2. Information we collect</h2>
+
+      <h3>2.1 Information you provide</h3>
       <ul>
         <li>
-          <strong>Prompt text</strong> you type, paste, or speak (voice is converted to text in your browser when you use
-          the microphone).
+          Account details for email and password sign-up: your email address, your password, and the name you enter.
+          The name is stored as your username and display name. Passwords are handled by Supabase Auth. {OPERATOR_NAME}{' '}
+          does not keep a copy of your password in its own application tables.
         </li>
         <li>
-          <strong>Optimized results</strong>: rewritten prompts, explanations, and change summaries produced by AI
-          models.
+          If you choose Google sign-in, the account identifier, email address, and name that Google shares with
+          Supabase so we can create or open your {OPERATOR_NAME} account.
+        </li>
+        <li>Prompt text you type or paste, and the transcript produced when you use the microphone.</li>
+        <li>Follow-up questions about a result, and the answers.</li>
+        <li>
+          Library items you choose to save, including the title, collection name, original prompt, optimized prompt,
+          explanation, mode, and provider.
+        </li>
+        <li>Optional API keys you paste in Settings.</li>
+        <li>Messages you send us by email.</li>
+      </ul>
+
+      <h3>2.2 Information created when you use {OPERATOR_NAME}</h3>
+      <ul>
+        <li>The optimized prompt, explanation, and list of changes returned for a run.</li>
+        <li>
+          A history record for each successful run: the original prompt, the result, the mode (Developer, Beginner, or
+          Step-by-step), the provider, the model name, character counts, the time, and a session identifier.
+        </li>
+        <li>A share identifier, if you create a share link for that run.</li>
+        <li>
+          Profile details: email address, display name, a robot avatar address, and counts derived from your history,
+          such as how many optimizations you have run and which mode you use most often.
+        </li>
+        <li>A record that you completed sign-up, so a new account is not discarded.</li>
+      </ul>
+
+      <h3>2.3 Information collected automatically</h3>
+      <ul>
+        <li>Sign-in session data stored in your browser by the Supabase authentication client.</li>
+        <li>
+          Other values stored in your browser, including a theme preference, your analytics choice, and any API keys you
+          save.
         </li>
         <li>
-          <strong>Session and history data</strong>: recent runs, Q&amp;A about a tuned prompt, and items you save to
-          your library.
+          Technical logs kept by the host and by Supabase, which can include IP address, browser type, and the time of a
+          request.
         </li>
         <li>
-          <strong>Share links</strong>: If you create a share link, a read-only copy of that optimization may be viewed
-          by anyone with the link, without signing in.
-        </li>
-        <li>
-          <strong>Account information</strong>: email, username, profile details, and authentication data managed
-          through our auth provider.
+          The IP address of certain requests, which {OPERATOR_NAME} reads only to apply short-lived rate limits. Those
+          counters are held in server memory. The IP address is not saved on your account.
         </li>
       </ul>
 
-      <h2>3. Information we collect</h2>
-
-      <h3>3.1 Information you provide</h3>
-      <ul>
-        <li>Account registration data (for example email address and username).</li>
-        <li>Prompts and any text you submit for optimization or follow-up Q&amp;A.</li>
-        <li>Library titles, collection names, and saved prompt content you choose to store.</li>
-        <li>Settings you configure (such as preferred optimization mode or AI provider).</li>
-        <li>Communications you send us (support or feedback emails).</li>
-      </ul>
-
-      <h3>3.2 Information collected automatically</h3>
-      <ul>
-        <li>
-          <strong>Usage and log data</strong>: timestamps, session identifiers, optimization mode, provider name, model
-          name, and technical metadata about requests (for example prompt length). We use this to run Recent prompts,
-          history, and basic analytics about how the service is used.
-        </li>
-        <li>
-          <strong>Device and browser data</strong>: IP address, browser type, and similar technical information in
-          server logs and auth sessions. This helps us secure the service and troubleshoot issues.
-        </li>
-        <li>
-          <strong>Local storage in your browser</strong>: preferences, optional API keys you enter (see BYOK below),
-          cookie consent choices, and similar client-side settings.
-        </li>
-      </ul>
-
-      <h3>3.3 Sign-in with Google</h3>
+      <h3>2.4 Microphone</h3>
       <p>
-        If you choose Google sign-in, Google processes your authentication according to Google&apos;s policies. We
-        receive account identifiers and profile information Google shares with us (such as email and name) to create and
-        maintain your {OPERATOR_NAME} account.
+        In browsers that support it, you can dictate a prompt. {OPERATOR_NAME} uses the browser speech recognition API
+        and receives the transcript as text. {OPERATOR_NAME} does not receive or store an audio recording. Your browser,
+        or the speech service it uses, processes the audio under that browser&apos;s own terms.
       </p>
 
-      <h2>4. Bring Your Own Key (BYOK)</h2>
-      <p>
-        You may optionally paste API keys for third-party AI providers (such as Google Gemini, OpenAI, Anthropic, or
-        Groq) in Settings. When you use BYOK:
-      </p>
+      <h2>3. How we use information</h2>
+      <p>We use the information above to:</p>
       <ul>
         <li>
-          Keys are stored in <strong>your browser&apos;s local storage</strong>, scoped to your account identifier on
-          that device. They are sent to our servers only when you run an optimization with that provider so we can call
-          the provider on your behalf.
+          Create and protect your account, including email and password sign-in, Google sign-in, password reset, and
+          confirmation of an email address change.
         </li>
+        <li>Optimize prompts, answer follow-up questions, and show the result.</li>
+        <li>Keep your history, library, and profile, and show usage summaries in Settings.</li>
+        <li>Create, display, and remove share links that you request.</li>
+        <li>Apply rate limits and protect the service from abuse.</li>
+        <li>Reply to messages you send us and enforce the Terms of Service.</li>
         <li>
-          We do not publish your keys in share links or show them to other users. You are responsible for keeping keys
-          confidential and rotating them if compromised.
-        </li>
-        <li>
-          If you use server-configured keys (when the operator provides them), those keys are held by the operator, not
-          in your browser.
-        </li>
-      </ul>
-
-      <h2>5. How we use your information</h2>
-      <p>We use personal data and prompt content to:</p>
-      <ul>
-        <li>Provide, maintain, and improve the optimizer, library, recent history, Q&amp;A, and share features.</li>
-        <li>Authenticate you and protect accounts from abuse.</li>
-        <li>Generate share links you request and display shared content to link visitors.</li>
-        <li>Respond to support requests and enforce our Terms.</li>
-        <li>Comply with legal obligations and protect our rights and users&apos; safety.</li>
-        <li>
-          Measure product usage <strong>only if you consent</strong> to optional analytics cookies (see Section 9).
+          Record a small number of product events if you allow optional analytics and an analytics measurement ID is
+          configured for the site.
         </li>
       </ul>
       <p>
-        <strong>We do not sell your personal information.</strong> We do not use your private library or account prompts
-        to train our own AI models unless we explicitly tell you otherwise in a future update.
+        <strong>{OPERATOR_NAME} does not sell your personal information.</strong> {OPERATOR_NAME} does not use your
+        prompts, library, history, or account data to train an AI model of its own.
       </p>
 
-      <h2>6. AI providers and third parties</h2>
+      <h2>4. API keys you supply</h2>
       <p>
-        To optimize prompts, text you submit is sent to the AI provider you select (or the default provider). Those
-        companies process data under their own terms and privacy policies. You should review:
+        Settings includes an optional area where you may paste your own API key for Google Gemini, OpenAI, Anthropic, or
+        Groq. If you do:
       </p>
       <ul>
-        <li>Google (Gemini)</li>
-        <li>OpenAI</li>
-        <li>Anthropic</li>
-        <li>Groq</li>
-      </ul>
-      <p>We also use service providers that help us run the app, including:</p>
-      <ul>
         <li>
-          <strong>Supabase</strong>: authentication, database storage for accounts, optimization logs, saved prompts, and
-          Q&amp;A history.
+          The key is stored in local storage in that browser, on that device, in an entry that includes your account
+          identifier.
         </li>
         <li>
-          <strong>Hosting infrastructure</strong> (for example Vercel or similar): serves the website and API routes.
+          The key is sent to {OPERATOR_NAME} only with the request that needs it: verifying the key, optimizing a
+          prompt, or asking a follow-up question.
         </li>
+        <li>
+          {OPERATOR_NAME} uses the key to call the provider for that request. The key is not written to your account
+          record, your library, or a share link.
+        </li>
+        <li>You are responsible for keeping the key confidential and for revoking it with the provider if it is exposed.</li>
       </ul>
       <p>
-        These providers process data on our instructions and for the purposes described in this policy. We require
-        appropriate safeguards where applicable.
+        The operator-provided provider used to run {OPERATOR_NAME} is Google Gemini. If a Google API key is configured
+        for the service, a request can run without a key from you. OpenAI, Anthropic, and Groq are called only when you
+        select that provider and a key is available, either a key you supplied or a key the operator has configured for
+        that provider.
       </p>
 
-      <h2>7. Share links and public content</h2>
+      <h2>5. AI providers</h2>
       <p>
-        When you create a <strong>share link</strong>, anyone with that link can view the shared optimization (such as
-        original prompt, optimized prompt, explanation, and changes) without logging in. Treat share links like
-        unlisted URLs: do not include secrets, personal data you would not want public, or confidential business
-        information. You are responsible for who you send links to.
+        The text required to answer a request is sent to the provider you are using. On the default path, that provider
+        is Google, through the Gemini API. The default model is Gemini 2.5 Flash. Other Gemini models may be tried if
+        the first model cannot complete the request. If you select OpenAI, Anthropic, or Groq and a key is available,
+        the request is sent to that provider instead.
+      </p>
+      <p>
+        Each provider processes the text under its own terms and privacy policy. {OPERATOR_NAME} does not control
+        whether a provider retains prompts or uses them under its own rules. Review the provider&apos;s terms before you
+        submit confidential material.
+      </p>
+
+      <h2>6. Other service providers</h2>
+      <ul>
+        <li>
+          <strong>Supabase</strong> provides authentication and the Postgres database that stores profiles, saved
+          prompts, optimization history, questions and answers, share identifiers, and sign-up records. Password reset
+          messages and email change confirmations are sent through Supabase Auth.
+        </li>
+        <li>
+          <strong>Vercel</strong> hosts the website and the API routes.
+        </li>
+        <li>
+          <strong>RoboHash</strong> (robohash.org) serves profile pictures. Your browser requests the image from
+          RoboHash. The image address uses a hash. It does not contain your prompt text.
+        </li>
+        <li>
+          <strong>Analytics, if enabled.</strong> If you opt in and a measurement ID is configured, event names may be
+          passed to a Google Analytics-style function already present on the page. {OPERATOR_NAME} does not bundle an
+          analytics script of its own. See Section 9.
+        </li>
+      </ul>
+      <p>
+        These providers process information so we can operate {OPERATOR_NAME}. We do not authorize them to sell your
+        information.
+      </p>
+
+      <h2>7. Share links</h2>
+      <p>
+        When you create a share link, anyone with the URL can view that optimization without an account. The page shows
+        the original prompt, the optimized prompt, the explanation, the changes, the mode, and the date. The page is
+        marked so search engines should not index it. The link still works for anyone who has it.
+      </p>
+      <p>
+        You can stop sharing from the application. Deleting that history entry, or deleting your account, removes the
+        shared record. Treat a share link as an unlisted address. Do not include secrets, passwords, API keys, or other
+        confidential information in a prompt you share. You are responsible for who receives the link.
       </p>
 
       <h2>8. Retention and deletion</h2>
       <ul>
         <li>
-          <strong>Saved library items</strong>: kept until you delete them in the Library or delete your account.
+          <strong>Library items</strong> remain until you delete them or you delete your account.
         </li>
         <li>
-          <strong>Recent / optimization history</strong>: kept in your account until you delete individual entries or your
-          account.
+          <strong>History</strong>, including prompts, results, and related questions and answers, remains until you
+          delete the entry or your account. Deleting an entry also removes its share link and its saved questions and
+          answers.
         </li>
         <li>
-          <strong>Share links</strong>: may remain available until the operator removes them or the underlying record is
-          deleted. Contact us if you need a share link taken down.
+          <strong>Account deletion</strong> is available in Settings. You must type DELETE, and you must have signed in
+          within the previous five minutes. Deletion removes your authentication user and the associated profile,
+          personal information, saved prompts, optimization history, questions and answers, share links, and the record
+          that sign-up was completed.
         </li>
         <li>
-          <strong>Account deletion</strong>: you can delete your account from Settings. This is intended to remove your
-          profile and associated app data subject to backup and legal retention limits.
-        </li>
-      </ul>
-
-      <h2>9. Cookies and similar technologies</h2>
-      <ul>
-        <li>
-          <strong>Essential</strong>: required for sign-in, security, and core functionality (including storing your cookie
-          preference).
-        </li>
-        <li>
-          <strong>Analytics (optional)</strong>: only if you accept analytics in the cookie banner. We use a consent flag
-          in local storage; analytics events run only when you opt in and when an analytics ID is configured by the
-          operator.
+          <strong>Browser storage</strong>, including API keys, remains on that device until you remove it in Settings
+          or clear this site&apos;s data. Deleting your account does not erase local storage on another device.
         </li>
       </ul>
       <p>
-        You can change preferences via the cookie banner or by clearing site data in your browser (note: this may sign
-        you out).
+        Vercel and Supabase may keep their own operational logs and backups for a period they control. {OPERATOR_NAME}{' '}
+        does not keep a separate backup archive of your prompts.
       </p>
 
-      <h2>10. Your rights and choices</h2>
-      <p>Depending on where you live, you may have rights to:</p>
+      <h2>9. Browser storage and analytics</h2>
+      <p>
+        {OPERATOR_NAME} keeps essential data in your browser so the application can sign you in and remember your
+        settings. That storage is not an advertising cookie.
+      </p>
       <ul>
-        <li>Access, correct, or delete personal data we hold about you.</li>
-        <li>Object to or restrict certain processing.</li>
-        <li>Withdraw consent where processing is consent-based (such as optional analytics).</li>
-        <li>Export your data (contact us for assistance).</li>
-        <li>Lodge a complaint with a supervisory authority.</li>
+        <li>
+          <strong>Essential.</strong> The sign-in session, preferences, optional API keys, and your analytics choice.
+          These are required for the features they support.
+        </li>
+        <li>
+          <strong>Analytics (optional).</strong> Off unless you choose Accept all, or turn Analytics on in Cookie
+          preferences. The choice is stored in local storage. If you allow analytics, and only if the site is configured
+          with an analytics measurement ID, {OPERATOR_NAME} may record event names such as the start of sign-in or
+          sign-up. If no measurement ID is configured, allowing analytics does not send those events.
+        </li>
       </ul>
       <p>
-        To exercise rights, email{' '}
+        You can change the choice from the banner when it is shown, or by clearing this site&apos;s data in your browser.
+        Clearing site data can sign you out and remove API keys stored on that device.
+      </p>
+
+      <h2>10. Your rights</h2>
+      <p>Depending on where you live, you may have the right to:</p>
+      <ul>
+        <li>Access, correct, or delete personal information we hold about you.</li>
+        <li>Object to or restrict certain processing.</li>
+        <li>Withdraw consent for optional analytics.</li>
+        <li>Lodge a complaint with a data protection authority.</li>
+      </ul>
+      <p>
+        There is no self-serve download of your full account. You can delete library items, history entries, and your
+        account in the application. To request a copy of the information we hold, or to exercise another right, email{' '}
         <a href={`mailto:${CONTACT_EMAIL}`} className="text-sky-400 hover:text-sky-300">
           {CONTACT_EMAIL}
         </a>
-        . We may need to verify your identity.
+        . We may need to confirm that the request comes from you.
       </p>
 
       <h2>11. Security</h2>
       <p>
-        We use reasonable technical and organizational measures (encryption in transit, access controls, authenticated
-        APIs, and provider security features). No online service is 100% secure; use a strong password, protect your
-        device, and do not share API keys or share links carelessly.
+        {OPERATOR_NAME} uses HTTPS, authenticated API routes, database access controls, and the security features of its
+        providers. API keys you supply are kept in your browser rather than in the account database. No online service
+        is perfectly secure. Use a strong, unique password, protect your device, and do not share API keys or share
+        links that contain sensitive text.
       </p>
 
       <h2>12. Children</h2>
       <p>
-        {OPERATOR_NAME} is not directed at children under 13 (or the minimum age in your country). We do not knowingly
-        collect personal information from children. Contact us if you believe a child has provided data and we will take
-        appropriate steps.
+        {OPERATOR_NAME} is not directed to children under 13. We do not knowingly collect personal information from
+        children under 13. If you believe a child has provided personal information, email us and we will delete the
+        account as appropriate.
       </p>
 
-      <h2>13. International users</h2>
+      <h2>13. International processing</h2>
       <p>
-        Your data may be processed in countries where we or our providers operate (including the United States and other
-        regions where Supabase or AI providers host infrastructure). Those countries may have different data protection
-        laws than your home country. Where required, we rely on appropriate transfer mechanisms.
+        Supabase, Vercel, Google, and any other AI provider you select may process information in countries other than
+        your own. Those countries may have different data protection laws. By using {OPERATOR_NAME}, you understand that
+        your information will be processed where those providers operate.
       </p>
 
       <h2>14. Changes to this policy</h2>
       <p>
-        We may update this Privacy Policy from time to time. We will post the new version on this page and update the
-        &quot;Last updated&quot; date. Material changes may be communicated in-app or by email where appropriate.
-        Continued use after changes means you accept the updated policy.
+        We may update this Privacy Policy. The new version will be posted on this page, and the &quot;Last updated&quot;
+        date will change. If a change is material, we will give notice in the application or by email when that is practical.
+        Continued use of {OPERATOR_NAME} after the update means you accept the revised policy, except where the law
+        requires a different process.
       </p>
 
-      <h2>15. Related documents</h2>
+      <h2>15. Contact</h2>
       <p>
-        Please also read our{' '}
+        Email{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} className="text-sky-400 hover:text-sky-300">
+          {CONTACT_EMAIL}
+        </a>{' '}
+        for privacy questions or requests.
+      </p>
+
+      <h2>16. Related documents</h2>
+      <p>
+        Please also read the{' '}
         <Link href="/terms" className="text-sky-400 hover:text-sky-300">
-          Terms and conditions
+          Terms of Service
         </Link>
-        , which govern your use of the service.
+        , which govern your use of {OPERATOR_NAME}.
       </p>
     </>
   );

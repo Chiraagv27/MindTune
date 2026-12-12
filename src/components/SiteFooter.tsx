@@ -22,10 +22,10 @@ export function SiteFooter({
             How it works
           </Link>
           <Link href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-200">
-            Privacy policy
+            Privacy Policy
           </Link>
           <Link href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-200">
-            Terms and conditions
+            Terms of Service
           </Link>
         </nav>
       </div>
