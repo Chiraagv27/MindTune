@@ -79,7 +79,7 @@ html:has(.landing-page) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-marquee-track {
+  .landing-marquee-group {
     animation: none !important;
   }
 }
@@ -695,7 +695,7 @@ html:has(.landing-page) {
     transition: none;
   }
 
-  .landing-marquee-track {
+  .landing-marquee-group {
     animation: none !important;
   }
 }
@@ -706,16 +706,28 @@ html:has(.landing-page) {
   padding-block: 1.25rem;
 }
 
-.landing-marquee-track {
+.landing-marquee {
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+}
+
+.landing-marquee-group {
   display: flex;
   align-items: center;
-  width: max-content;
-  animation: landing-marquee 32s linear infinite;
+  flex-shrink: 0;
+  /* At least the full strip. MARQUEE_REPEAT in LandingMarquee.tsx fills the rest
+     so the minimum does not leave an empty stretch. */
+  min-width: 100%;
+  /* 16s per mode-set: the previous 32s cycle moved two sets. 16 copies = 256s. */
+  animation: landing-marquee 256s linear infinite;
 }
 
 .landing-marquee-item {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 0 1.25rem;
   font-size: 0.875rem;
   font-weight: 500;
@@ -813,7 +825,7 @@ html:has(.landing-page) {
     transform: translateX(0);
   }
   to {
-    transform: translateX(-50%);
+    transform: translateX(-100%);
   }
 }
 
@@ -2028,7 +2040,7 @@ body:has(.auth-center-shell) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-marquee-track {
+  .landing-marquee-group {
     animation: none;
   }
 
@@ -2839,7 +2851,7 @@ body:has(.auth-center-shell) {
   contain-intrinsic-size: auto 720px;
 }
 
-.landing-marquee-track {
+.landing-marquee {
   content-visibility: auto;
 }
 
