@@ -32,6 +32,9 @@ export const rootMetadata: Metadata = {
     index: true,
     follow: true,
   },
+  verification: {
+    google: 'dE38ZBsjeqGqfyDrJY4Qz830YAwllLLwHCOgzegGp0Y',
+  },
 };
 
 export function pageMetadata(input: {
