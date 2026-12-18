@@ -7,7 +7,7 @@ import { BarChart3, Clock, Zap } from 'lucide-react';
 import { AppBar } from '@/components/AppBar';
 import { MindTuneShell } from '@/components/MindTuneShell';
 import { appInputClass, btnPrimary } from '@/lib/ui/classes';
-import { robotAvatarUrl, usableAvatarUrl } from '@/lib/robotAvatar';
+import { UserAvatar } from '@/components/UserAvatar';
 import { getSessionUser } from '@/lib/client/authSession';
 import { getSupabaseClient } from '@/lib/client/supabase';
 import {
@@ -29,7 +29,6 @@ export default function ProfilePage() {
   });
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -53,7 +52,6 @@ export default function ProfilePage() {
       if (profileData) {
         setProfile(profileData);
         setDisplayName(profileData.display_name ?? '');
-        setAvatarUrl(profileData.avatar_url ?? '');
       }
       setStats(statsData);
       setLoading(false);
@@ -70,11 +68,9 @@ export default function ProfilePage() {
     setSaveError(null);
 
     const nextDisplayName = displayName.trim();
-    const nextAvatar = avatarUrl.trim();
 
     const { error } = await updateUserProfile(profile.id, {
       display_name: nextDisplayName,
-      avatar_url: nextAvatar.length > 0 ? nextAvatar : null,
     });
 
     if (error) {
@@ -86,7 +82,6 @@ export default function ProfilePage() {
     setProfile({
       ...profile,
       display_name: nextDisplayName,
-      avatar_url: nextAvatar.length > 0 ? nextAvatar : null,
     });
     setEditing(false);
     setSaving(false);
@@ -112,8 +107,6 @@ export default function ProfilePage() {
     );
   }
 
-  const avatarSrc = usableAvatarUrl(profile.avatar_url) || robotAvatarUrl(profile.email || profile.id);
-
   return (
     <MindTuneShell>
       <AppBar active="settings" />
@@ -123,8 +116,14 @@ export default function ProfilePage() {
         <div className="flex min-h-0 flex-1 flex-col gap-4">
         <section className="landing-panel p-4 md:p-5">
           <div className="flex items-start gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={avatarSrc} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-1 ring-violet-200 dark:ring-violet-500/30" />
+            <UserAvatar
+              userId={profile.id}
+              email={profile.email}
+              username={profile.display_name}
+              avatarUrl={profile.avatar_url}
+              size={64}
+              className="h-16 w-16 shrink-0 rounded-2xl ring-violet-200 dark:ring-violet-500/30"
+            />
 
             <div className="min-w-0 flex-1">
               {editing ? (
@@ -135,12 +134,13 @@ export default function ProfilePage() {
                     placeholder="Display name"
                     className={inputClass}
                   />
-                  <input
-                    value={avatarUrl}
-                    onChange={(e) => setAvatarUrl(e.target.value)}
-                    placeholder="Avatar URL"
-                    className={inputClass}
-                  />
+                  <p className="text-xs text-zinc-500">
+                    To change your avatar, open{' '}
+                    <a href="/settings" className="font-medium text-sky-400 underline-offset-2 hover:underline">
+                      Settings
+                    </a>
+                    .
+                  </p>
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -155,7 +155,6 @@ export default function ProfilePage() {
                       onClick={() => {
                         setEditing(false);
                         setDisplayName(profile.display_name ?? '');
-                        setAvatarUrl(profile.avatar_url ?? '');
                         setSaveError(null);
                       }}
                       className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"

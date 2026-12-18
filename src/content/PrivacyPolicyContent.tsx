@@ -327,6 +327,18 @@ export function PrivacyPolicyContent() {
         </a>
       </p>
 
+      <h3>Gravatar</h3>
+      <p>
+        If a RoboHash avatar image fails to load, your browser may request a fallback image from Gravatar using an MD5 hash
+        of your account email address. That request does not include your prompt text or other MindTune content.
+      </p>
+      <p>
+        Website:{' '}
+        <a href="https://gravatar.com/privacy" className={linkClass} target="_blank" rel="noopener noreferrer">
+          https://gravatar.com/privacy
+        </a>
+      </p>
+
       <h3>Analytics Services</h3>
       <p>
         If you enable optional analytics and an analytics measurement ID is configured, limited product event information
