@@ -14,7 +14,7 @@ export default function TermsPage() {
   return (
     <LegalDocumentLayout
       title="Terms of Service"
-      updated="12 December 2026"
+      updated="18 December 2026"
       breadcrumbs={[
         { name: 'Home', href: '/welcome' },
         { name: 'Terms of Service', href: '/terms' },
