@@ -59,25 +59,16 @@ function getProviderInstance(provider: ProviderId, apiKey?: string) {
 export function getDefaultModels(provider: ProviderId): string[] {
   switch (provider) {
     case 'google':
-      return [
-        'gemini-2.5-flash', // User requested default
-        'gemini-2.5-flash-lite',
-        'gemini-2.5-pro',
-        'gemini-2.0-flash',
-      ];
+      return ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
     case 'openai':
-      return ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo'];
+      return ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1'];
     case 'anthropic':
-      return [
-        'claude-3-5-sonnet-20241022',
-        'claude-3-5-haiku-20241022',
-        'claude-3-opus-20240229',
-      ];
+      return ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-1'];
     case 'groq':
       return [
         'llama-3.3-70b-versatile',
         'llama-3.1-8b-instant',
-        'mixtral-8x7b-32768',
+        'meta-llama/llama-4-scout-17b-16e-instruct',
       ];
     default:
       return [];
