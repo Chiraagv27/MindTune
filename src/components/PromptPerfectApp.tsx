@@ -161,7 +161,7 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
   }, [userId]);
 
 
-  const { hasServerKey } = useApiConfig();
+  const { hasServerKey } = useApiConfig(userId);
   
   // Separate storage for each provider's key, scoped by userId
   const googleKey = useLocalStorageState(`promptperfect:apiKey:google:${userId}`, '');
@@ -460,6 +460,7 @@ function PromptPerfectMain({ session }: { session: AppAuthSession; onLogout: () 
           promptLoad={promptLoad}
           error={error}
           shouldShowKeyHint={shouldShowKeyHint}
+          serverGeminiActive={hasServerKey('google')}
           onTune={runTune}
           onReset={() => {
             setHideEmptyResultShell(false);

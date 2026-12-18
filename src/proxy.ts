@@ -6,7 +6,7 @@ function contentSecurityPolicy(nonce: string): string {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://robohash.org https://www.gravatar.com https://*.supabase.co",
+    "img-src 'self' data: blob: https://robohash.org https://www.gravatar.com https://gravatar.com https://*.gravatar.com https://*.supabase.co",
     "font-src 'self' data:",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
     "media-src 'self' blob:",

@@ -87,9 +87,22 @@ function md5(value: string): string {
  * RoboHash "set1" robots, the same set as the RoboHash tab on
  * https://vinicius73.github.io/gravatar-url-generator/#/
  */
+/** RoboHash blocks bare hash paths without a file extension (Cloudflare 403). */
 export function robotAvatarUrl(seed: string, size = 200) {
   const hash = md5(seed.trim().toLowerCase() || 'mindtune');
-  return `https://robohash.org/${hash}?set=set1&size=${size}x${size}`;
+  return `https://robohash.org/${hash}.png?set=set1&size=${size}x${size}`;
+}
+
+const ROBOHASH_LEGACY = /^https:\/\/robohash\.org\/([a-f0-9]{32})\?(.*)$/i;
+
+/** Rewrites legacy RoboHash URLs to the `.png` path format so images load reliably. */
+export function normalizeAvatarUrl(url: string): string {
+  const trimmed = url.trim();
+  const legacy = ROBOHASH_LEGACY.exec(trimmed);
+  if (!legacy) return trimmed;
+  const [, hash, query] = legacy;
+  if (query.includes('.png')) return trimmed;
+  return `https://robohash.org/${hash}.png?${query}`;
 }
 
 /** Standard Gravatar for account email (used on Profile / settings). */
@@ -101,7 +114,7 @@ export function gravatarUrl(email: string, size = 256) {
 /** Ignore locally drawn stand-ins so the picture stays a RoboHash robot. */
 export function usableAvatarUrl(url: string | null | undefined) {
   if (!url || url.startsWith('data:')) return null;
-  return url;
+  return normalizeAvatarUrl(url);
 }
 
 /** A different RoboHash robot on every call. */

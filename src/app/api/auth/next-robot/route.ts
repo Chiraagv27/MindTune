@@ -6,7 +6,7 @@ function robotFromSeed(seed: string) {
   const hash = createHash('md5').update(seed).digest('hex');
   return {
     hash,
-    url: `https://robohash.org/${hash}?set=set1&size=128x128`,
+    url: `https://robohash.org/${hash}.png?set=set1&size=128x128`,
   };
 }
 
