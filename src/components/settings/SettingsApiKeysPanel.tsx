@@ -46,7 +46,7 @@ interface SettingsApiKeysPanelProps {
 }
 
 export function SettingsApiKeysPanel({ userId }: SettingsApiKeysPanelProps) {
-  const { hasServerKey } = useApiConfig();
+  const { hasServerKey } = useApiConfig(userId);
   const [open, setOpen] = useState(false);
   const [activeProvider, setActiveProvider] = useState<ProviderId>('google');
 
@@ -69,9 +69,15 @@ export function SettingsApiKeysPanel({ userId }: SettingsApiKeysPanelProps) {
   const provider = PROVIDERS.find((p) => p.id === activeProvider) ?? PROVIDERS[0];
   const slot = keys[provider.id];
   const serverHasKey = hasServerKey(provider.id);
-  const helpText = serverHasKey
-    ? `Server key available for ${provider.label}. Paste a key here only if you want to override it.`
-    : `Required for ${provider.label} when no server key is configured.`;
+  const userHasKey = slot.hydrated && slot.value.trim().length > 0;
+  const helpText =
+    userHasKey
+      ? `Your ${provider.label} key is saved in this browser and takes priority over any server default.`
+      : serverHasKey
+        ? provider.id === 'google'
+          ? 'MindTune is using a free Google Gemini key for your account. Add your own key here only if you want to use your Google AI Studio quota instead.'
+          : `MindTune is using a server default for ${provider.label}. Paste your own key here to switch to your provider account.`
+        : `Add your ${provider.label} key to tune with this provider.`;
 
   return (
     <section className="profile-panel overflow-hidden p-0">
@@ -87,8 +93,10 @@ export function SettingsApiKeysPanel({ userId }: SettingsApiKeysPanelProps) {
             <h2 className="profile-section-title font-heading font-semibold text-zinc-100">Advanced API keys</h2>
             <p className="profile-section-body mt-1 truncate text-zinc-500">
               {configuredCount > 0
-                ? `${configuredCount} key${configuredCount === 1 ? '' : 's'} saved locally`
-                : 'Optional BYOK. Expand to add keys.'}
+                ? `${configuredCount} personal key${configuredCount === 1 ? '' : 's'} saved in this browser`
+                : hasServerKey('google')
+                  ? 'Free Gemini tuning active until you add your own key'
+                  : 'Optional BYOK. Expand to add keys.'}
             </p>
           </div>
         </div>
@@ -122,9 +130,13 @@ export function SettingsApiKeysPanel({ userId }: SettingsApiKeysPanelProps) {
           <div className="rounded-xl border border-zinc-800/90 bg-zinc-950/35 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-zinc-200">{provider.label}</p>
-              {serverHasKey ? (
+              {serverHasKey && !userHasKey ? (
                 <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-300">
-                  Server fallback
+                  Free default active
+                </span>
+              ) : userHasKey ? (
+                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+                  Your key
                 </span>
               ) : (
                 <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-zinc-400">

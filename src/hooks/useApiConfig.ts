@@ -1,16 +1,28 @@
 import { useEffect, useState } from 'react';
 
+import { authHeaders } from '@/lib/client/authHeader';
 import type { ProviderId } from '@/lib/types';
 
 interface ApiConfigResponse {
   providers: Record<ProviderId, boolean>;
 }
 
-export function useApiConfig() {
+const emptyProviders: ApiConfigResponse['providers'] = {
+  google: false,
+  openai: false,
+  anthropic: false,
+  groq: false,
+};
+
+export function useApiConfig(userId?: string) {
   const [config, setConfig] = useState<ApiConfigResponse | null>(null);
 
   useEffect(() => {
-    fetch('/api/config')
+    if (!userId) return;
+
+    let cancelled = false;
+    void authHeaders()
+      .then((headers) => fetch('/api/config', { headers }))
       .then(async (r) => {
         const ct = r.headers.get('content-type') ?? '';
         if (!r.ok || !ct.includes('application/json')) {
@@ -18,20 +30,20 @@ export function useApiConfig() {
         }
         return r.json() as Promise<ApiConfigResponse>;
       })
-      .then((data) => setConfig(data))
-      .catch(() =>
-        setConfig({
-          providers: {
-            google: false,
-            openai: false,
-            anthropic: false,
-            groq: false,
-          },
-        }),
-      );
-  }, []);
+      .then((data) => {
+        if (!cancelled) setConfig(data);
+      })
+      .catch(() => {
+        if (!cancelled) setConfig({ providers: { ...emptyProviders } });
+      });
 
-  const hasServerKey = (provider: ProviderId) => Boolean(config?.providers?.[provider]);
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const hasServerKey = (provider: ProviderId) =>
+    Boolean(userId && config?.providers?.[provider]);
 
   return { config, hasServerKey };
 }

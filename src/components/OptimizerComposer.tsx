@@ -31,6 +31,7 @@ interface OptimizerComposerProps {
   promptLoad?: PromptLoadRequest | null;
   error: string | null;
   shouldShowKeyHint: boolean;
+  serverGeminiActive?: boolean;
   onTune: (prompt: string) => void;
   onReset: () => void;
 }
@@ -48,6 +49,7 @@ function OptimizerComposerEditor({
   initialPrompt,
   error,
   shouldShowKeyHint,
+  serverGeminiActive,
   onTune,
   onReset,
 }: OptimizerComposerProps & { initialPrompt: string }) {
@@ -129,11 +131,23 @@ function OptimizerComposerEditor({
               />
             </label>
             <p className="text-xs text-zinc-500">
-              API keys for each provider live in{' '}
-              <a href="/settings" className="font-semibold text-sky-400 hover:text-sky-300">
-                Settings → Profile
-              </a>
-              . Verify your key there before tuning.
+              {serverGeminiActive && provider === 'google' ? (
+                <>
+                  Signed-in tuning uses MindTune&apos;s free Google Gemini key by default. Add your own key in{' '}
+                  <a href="/settings" className="font-semibold text-sky-400 hover:text-sky-300">
+                    Settings
+                  </a>{' '}
+                  to use your Google AI Studio quota instead.
+                </>
+              ) : (
+                <>
+                  API keys for each provider live in{' '}
+                  <a href="/settings" className="font-semibold text-sky-400 hover:text-sky-300">
+                    Settings
+                  </a>
+                  . Verify your key there before tuning with non-default providers.
+                </>
+              )}
             </p>
           </div>
         ) : null}

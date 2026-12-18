@@ -3,6 +3,7 @@ import { openai, createOpenAI } from '@ai-sdk/openai';
 import { anthropic, createAnthropic } from '@ai-sdk/anthropic';
 import { groq, createGroq } from '@ai-sdk/groq';
 
+import { getGoogleServerApiKey } from '@/lib/server/googleApiKey';
 import type { ProviderId } from './types';
 
 export interface ProviderSelection {
@@ -14,7 +15,7 @@ export interface ProviderSelection {
 export function hasServerKey(provider: ProviderId): boolean {
   switch (provider) {
     case 'google':
-      return Boolean(process.env.GOOGLE_API_KEY);
+      return Boolean(getGoogleServerApiKey());
     case 'openai':
       return Boolean(process.env.OPENAI_API_KEY);
     case 'anthropic':
@@ -31,7 +32,7 @@ function getProviderInstance(provider: ProviderId, apiKey?: string) {
 
   switch (provider) {
     case 'google': {
-      const effectiveKey = key || process.env.GOOGLE_API_KEY;
+      const effectiveKey = key || getGoogleServerApiKey();
       if (!effectiveKey) return google;
       return createGoogleGenerativeAI({ apiKey: effectiveKey });
     }
